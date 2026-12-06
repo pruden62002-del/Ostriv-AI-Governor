@@ -121,9 +121,9 @@ class OCRWorker(QThread):
             return min(matches)[2] if matches else "—"
 
         month = nearest(778, 7, lambda value: value.lower().strip(".,:;") in month_names)
-        year = nearest(779, 24, lambda value: bool(re.fullmatch(r"17\\d{2}|18\\d{2}|19\\d{2}", value.replace(",", "").strip())))
-        population = nearest(865, 16, lambda value: bool(re.fullmatch(r"\\d{1,5}", value.replace(",", "").strip())))
-        money = nearest(936, 16, lambda value: bool(re.fullmatch(r"\\d[\\d,]*\\.\\d{1,2}|\\d[\\d,]*", value.strip())))
+        year = nearest(779, 24, lambda value: bool(re.fullmatch(r"17\d{2}|18\d{2}|19\d{2}", value.replace(",", "").strip())))
+        population = nearest(865, 16, lambda value: bool(re.fullmatch(r"\d{1,5}", value.replace(",", "").strip())))
+        money = nearest(936, 16, lambda value: bool(re.fullmatch(r"\d[\d,]*\.\d{1,2}|\d[\d,]*", value.strip())))
         return f"IN-GAME DATE: {month} {year}     POPULATION: {population}     TREASURY: {money}"
 
     def run(self):
