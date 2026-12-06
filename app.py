@@ -16,7 +16,7 @@ APP_DIR = Path(__file__).resolve().parent
 SCREENSHOT_DIR = APP_DIR / "screenshots"
 SCREENSHOT_DIR.mkdir(exist_ok=True)
 
-PREVIEW_FPS = 5
+PREVIEW_FPS = 15
 PREVIEW_MAX_SIZE = (960, 540)
 
 
