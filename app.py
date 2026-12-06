@@ -72,6 +72,7 @@ class CaptureWorker(QThread):
 class OCRWorker(QThread):
     """Runs local OCR periodically, separately from screen capture and the GUI."""
     text_ready = Signal(str)
+    state_ready = Signal(str)
     status_ready = Signal(str)
     error_ready = Signal(str)
 
@@ -87,6 +88,43 @@ class OCRWorker(QThread):
 
     def request_analysis(self):
         self._analyze_now.set()
+
+    @staticmethod
+    def extract_ostriv_hud(result):
+        """Read the four known top-HUD fields using their observed screen positions."""
+        import re
+
+        month_names = {
+            "january", "february", "march", "april", "may", "june",
+            "july", "august", "september", "october", "november", "december"
+        }
+        candidates = []
+        if result is not None and result.txts and result.boxes is not None:
+            for index, value in enumerate(result.txts):
+                if index >= len(result.boxes):
+                    continue
+                box = result.boxes[index]
+                x = int(sum(float(point[0]) for point in box) / 4)
+                y = int(sum(float(point[1]) for point in box) / 4)
+                score = float(result.scores[index]) if result.scores and index < len(result.scores) else 0.0
+                if score >= 0.35 and value:
+                    candidates.append((str(value).strip(), x, y, score))
+
+        def nearest(target_x, target_y, predicate, max_distance=95):
+            matches = []
+            for value, x, y, score in candidates:
+                if not predicate(value):
+                    continue
+                dx, dy = abs(x - target_x), abs(y - target_y)
+                if dx <= max_distance and dy <= 45:
+                    matches.append((dx + 2 * dy, -score, value))
+            return min(matches)[2] if matches else "—"
+
+        month = nearest(778, 7, lambda value: value.lower().strip(".,:;") in month_names)
+        year = nearest(779, 24, lambda value: bool(re.fullmatch(r"17\\d{2}|18\\d{2}|19\\d{2}", value.replace(",", "").strip())))
+        population = nearest(865, 16, lambda value: bool(re.fullmatch(r"\\d{1,5}", value.replace(",", "").strip())))
+        money = nearest(936, 16, lambda value: bool(re.fullmatch(r"\\d[\\d,]*\\.\\d{1,2}|\\d[\\d,]*", value.strip())))
+        return f"IN-GAME DATE: {month} {year}     POPULATION: {population}     TREASURY: {money}"
 
     def run(self):
         try:
@@ -116,6 +154,7 @@ class OCRWorker(QThread):
                 image = frame.copy()
                 image.thumbnail(OCR_MAX_SIZE, Image.Resampling.LANCZOS)
                 result = engine(np.asarray(image))
+                self.state_ready.emit(self.extract_ostriv_hud(result))
                 lines = []
                 if result is not None and result.txts:
                     for index, (value, score) in enumerate(zip(result.txts, result.scores)):
@@ -167,6 +206,8 @@ class GovernorWindow(QMainWindow):
         self.status = QLabel("OBSERVATION ONLY — no game controls are active")
         self.status.setStyleSheet("font-weight:bold;color:#b36b00")
         self.ocr_status = QLabel("Starting offline text recognition…")
+        self.game_state = QLabel("IN-GAME DATE: —     POPULATION: —     TREASURY: —")
+        self.game_state.setStyleSheet("font-weight:bold;padding:6px;background:#20242a;color:#ffffff")
 
         self.ocr_results = QTextEdit()
         self.ocr_results.setReadOnly(True)
@@ -198,6 +239,8 @@ class GovernorWindow(QMainWindow):
         layout.addLayout(buttons)
         layout.addWidget(QLabel("Offline screen text recognition"))
         layout.addWidget(self.ocr_status)
+        layout.addWidget(QLabel("Recognized Ostriv game state"))
+        layout.addWidget(self.game_state)
         layout.addWidget(self.ocr_results)
         layout.addWidget(QLabel("Activity log"))
         layout.addWidget(self.log)
@@ -212,6 +255,7 @@ class GovernorWindow(QMainWindow):
 
         self.ocr_worker = OCRWorker(self)
         self.ocr_worker.text_ready.connect(self.ocr_results.setPlainText)
+        self.ocr_worker.state_ready.connect(self.game_state.setText)
         self.ocr_worker.status_ready.connect(self.ocr_status.setText)
         self.ocr_worker.error_ready.connect(self.on_ocr_error)
         self.ocr_worker.start()
@@ -226,7 +270,7 @@ class GovernorWindow(QMainWindow):
         )
         self.write_log(
             "Offline OCR scans a frame every 3 seconds. It reports raw text and "
-            "confidence; game-specific interpretation is not implemented yet."
+            "confidence; top-HUD date, population, and treasury are now parsed from observed positions."
         )
         self.write_log("Observation only: no game controls are active.")
 
