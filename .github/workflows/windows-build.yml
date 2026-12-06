@@ -26,7 +26,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt pyinstaller
       - name: Build executable
-        run: pyinstaller --noconfirm --clean --windowed --name OstrivAIGovernor --collect-all PySide6 app.py
+        run: pyinstaller --noconfirm --clean --windowed --name OstrivAIGovernor --collect-all PySide6 --collect-all rapidocr --collect-all onnxruntime --collect-all numpy app.py
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
