@@ -1,9 +1,12 @@
 import sys
 import time
+import threading
 from pathlib import Path
 
 import mss
+import numpy as np
 from PIL import Image, ImageQt
+from rapidocr import RapidOCR
 from pynput import keyboard
 from PySide6.QtCore import Qt, QThread, Signal, QObject
 from PySide6.QtGui import QPixmap
@@ -18,6 +21,8 @@ SCREENSHOT_DIR.mkdir(exist_ok=True)
 
 PREVIEW_FPS = 15
 PREVIEW_MAX_SIZE = (960, 540)
+OCR_INTERVAL_SECONDS = 3.0
+OCR_MAX_SIZE = (1600, 900)
 
 
 class HotkeyBridge(QObject):
@@ -25,20 +30,22 @@ class HotkeyBridge(QObject):
 
 
 class CaptureWorker(QThread):
-    """Captures at 5 FPS away from the GUI thread.
-
-    Full-resolution PIL frames are retained for saving/future analysis.
-    Only a downscaled QImage is sent to the live preview.
-    """
-    frame_ready = Signal(object, object)  # full-resolution PIL image, preview QImage
+    """Captures the primary monitor at the preview target rate."""
+    frame_ready = Signal(object, object)
     capture_error = Signal(str)
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self._paused = False
+        self._pause_lock = threading.Lock()
 
     def set_paused(self, paused):
-        self._paused = paused
+        with self._pause_lock:
+            self._paused = paused
+
+    def is_paused(self):
+        with self._pause_lock:
+            return self._paused
 
     def run(self):
         interval = 1.0 / PREVIEW_FPS
@@ -47,10 +54,9 @@ class CaptureWorker(QThread):
                 monitor = sct.monitors[1]
                 while not self.isInterruptionRequested():
                     started = time.perf_counter()
-                    if not self._paused:
+                    if not self.is_paused():
                         shot = sct.grab(monitor)
                         full_frame = Image.frombytes("RGB", shot.size, shot.rgb)
-
                         preview_frame = full_frame.copy()
                         preview_frame.thumbnail(PREVIEW_MAX_SIZE, Image.Resampling.BILINEAR)
                         preview_qimage = ImageQt.ImageQt(preview_frame).copy()
@@ -63,11 +69,90 @@ class CaptureWorker(QThread):
             self.capture_error.emit(str(exc))
 
 
+class OCRWorker(QThread):
+    """Runs local OCR periodically, separately from screen capture and the GUI."""
+    text_ready = Signal(str)
+    status_ready = Signal(str)
+    error_ready = Signal(str)
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._frame = None
+        self._frame_lock = threading.Lock()
+        self._analyze_now = threading.Event()
+
+    def set_frame(self, frame):
+        with self._frame_lock:
+            self._frame = frame
+
+    def request_analysis(self):
+        self._analyze_now.set()
+
+    def run(self):
+        try:
+            self.status_ready.emit("Loading offline text recognition…")
+            engine = RapidOCR()
+            self.status_ready.emit("Offline text recognition ready")
+        except Exception as exc:
+            self.error_ready.emit(
+                "OCR could not start. The app will keep capturing normally. "
+                f"Details: {exc}"
+            )
+            return
+
+        while not self.isInterruptionRequested():
+            self._analyze_now.wait(OCR_INTERVAL_SECONDS)
+            self._analyze_now.clear()
+            if self.isInterruptionRequested():
+                break
+
+            with self._frame_lock:
+                frame = self._frame
+
+            if frame is None:
+                continue
+
+            try:
+                image = frame.copy()
+                image.thumbnail(OCR_MAX_SIZE, Image.Resampling.LANCZOS)
+                result = engine(np.asarray(image))
+                lines = []
+                if result is not None and result.txts:
+                    for index, (value, score) in enumerate(zip(result.txts, result.scores)):
+                        if not value or float(score) < 0.35:
+                            continue
+                        if result.boxes is not None and len(result.boxes) > index:
+                            box = result.boxes[index]
+                            center_x = int(sum(float(point[0]) for point in box) / 4)
+                            center_y = int(sum(float(point[1]) for point in box) / 4)
+                            location = f"x={center_x}, y={center_y}"
+                        else:
+                            location = "position unknown"
+                        lines.append(f"{value}   [{float(score):.0%}, {location}]")
+
+                if lines:
+                    header = (
+                        f"Last scan: {time.strftime('%H:%M:%S')} — "
+                        f"{len(lines)} text items detected\n"
+                        "Coordinates refer to the resized analysis image. "
+                        "Text is raw OCR, not yet interpreted as game data.\n\n"
+                    )
+                    self.text_ready.emit(header + "\n".join(lines[:100]))
+                else:
+                    self.text_ready.emit(
+                        f"Last scan: {time.strftime('%H:%M:%S')} — "
+                        "No readable text detected in this frame."
+                    )
+                self.status_ready.emit("Offline OCR running")
+            except Exception as exc:
+                self.error_ready.emit(f"OCR scan failed: {exc}")
+
+
 class GovernorWindow(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("Ostriv AI Governor — Observation Prototype")
-        self.resize(1100, 760)
+        self.setWindowTitle("Ostriv AI Governor — Visual Recognition Prototype")
+        self.resize(1150, 900)
         self.latest_frame = None
         self.latest_preview = None
 
@@ -81,26 +166,39 @@ class GovernorWindow(QMainWindow):
 
         self.status = QLabel("OBSERVATION ONLY — no game controls are active")
         self.status.setStyleSheet("font-weight:bold;color:#b36b00")
+        self.ocr_status = QLabel("Starting offline text recognition…")
+
+        self.ocr_results = QTextEdit()
+        self.ocr_results.setReadOnly(True)
+        self.ocr_results.setPlaceholderText("Recognized screen text will appear here…")
+        self.ocr_results.setMinimumHeight(150)
+
         self.log = QTextEdit()
         self.log.setReadOnly(True)
-        self.log.setMaximumHeight(150)
+        self.log.setMaximumHeight(100)
 
         self.pause_button = QPushButton("Pause observation")
         self.pause_button.clicked.connect(self.toggle_observation)
         self.freeze_button = QPushButton("Freeze latest frame (F8)")
         self.freeze_button.clicked.connect(self.freeze_frame)
+        self.analyze_button = QPushButton("Analyze current frame now")
+        self.analyze_button.clicked.connect(self.analyze_now)
         self.save_button = QPushButton("Save full-resolution screenshot…")
         self.save_button.clicked.connect(self.save_frame)
 
         buttons = QHBoxLayout()
         buttons.addWidget(self.pause_button)
         buttons.addWidget(self.freeze_button)
+        buttons.addWidget(self.analyze_button)
         buttons.addWidget(self.save_button)
 
         layout = QVBoxLayout()
         layout.addWidget(self.status)
         layout.addWidget(self.preview, 1)
         layout.addLayout(buttons)
+        layout.addWidget(QLabel("Offline screen text recognition"))
+        layout.addWidget(self.ocr_status)
+        layout.addWidget(self.ocr_results)
         layout.addWidget(QLabel("Activity log"))
         layout.addWidget(self.log)
         root = QWidget()
@@ -112,14 +210,25 @@ class GovernorWindow(QMainWindow):
         self.capture_worker.capture_error.connect(self.on_capture_error)
         self.capture_worker.start()
 
+        self.ocr_worker = OCRWorker(self)
+        self.ocr_worker.text_ready.connect(self.ocr_results.setPlainText)
+        self.ocr_worker.status_ready.connect(self.ocr_status.setText)
+        self.ocr_worker.error_ready.connect(self.on_ocr_error)
+        self.ocr_worker.start()
+
         self.listener = keyboard.Listener(on_press=self.on_key_press)
         self.listener.daemon = True
         self.listener.start()
+
         self.write_log(
-            "Started. Preview refresh target: 5 FPS; preview is downscaled to at most "
-            "960×540. Full-resolution frames remain available for screenshots."
+            f"Started. Preview target: {PREVIEW_FPS} FPS; preview max size: "
+            f"{PREVIEW_MAX_SIZE[0]}×{PREVIEW_MAX_SIZE[1]}."
         )
-        self.write_log("Observation only: game recognition and autonomous control are not implemented.")
+        self.write_log(
+            "Offline OCR scans a frame every 3 seconds. It reports raw text and "
+            "confidence; game-specific interpretation is not implemented yet."
+        )
+        self.write_log("Observation only: no game controls are active.")
 
     def write_log(self, message):
         self.log.append(f"{time.strftime('%H:%M:%S')}  {message}")
@@ -127,11 +236,16 @@ class GovernorWindow(QMainWindow):
     def on_frame_ready(self, full_frame, preview_qimage):
         self.latest_frame = full_frame
         self.latest_preview = preview_qimage
+        self.ocr_worker.set_frame(full_frame)
         self.refresh_preview()
 
     def on_capture_error(self, message):
         self.write_log(f"Capture error: {message}")
         self.status.setText("CAPTURE ERROR — see activity log")
+
+    def on_ocr_error(self, message):
+        self.ocr_status.setText("OCR unavailable — screen capture is still active")
+        self.write_log(message)
 
     def refresh_preview(self):
         if self.latest_preview is None:
@@ -159,8 +273,16 @@ class GovernorWindow(QMainWindow):
         self.status.setText("OBSERVATION PAUSED — last full-resolution frame retained")
         self.write_log("Observation paused. Press Resume observation to continue.")
 
+    def analyze_now(self):
+        if self.latest_frame is None:
+            self.write_log("Cannot analyze yet: no screen frame has been captured.")
+            return
+        self.ocr_worker.set_frame(self.latest_frame)
+        self.ocr_worker.request_analysis()
+        self.ocr_status.setText("Analyzing current frame…")
+
     def toggle_observation(self):
-        paused = self.capture_worker._paused
+        paused = self.capture_worker.is_paused()
         self.capture_worker.set_paused(not paused)
         if paused:
             self.pause_button.setText("Pause observation")
@@ -186,7 +308,13 @@ class GovernorWindow(QMainWindow):
     def closeEvent(self, event):
         try:
             self.capture_worker.requestInterruption()
-            self.capture_worker.wait(2000)
+            self.capture_worker.wait(3000)
+        except Exception:
+            pass
+        try:
+            self.ocr_worker.requestInterruption()
+            self.ocr_worker.request_analysis()
+            self.ocr_worker.wait(5000)
         except Exception:
             pass
         try:
