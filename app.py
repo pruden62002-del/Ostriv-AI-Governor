@@ -73,6 +73,7 @@ class OCRWorker(QThread):
     """Runs local OCR periodically, separately from screen capture and the GUI."""
     text_ready = Signal(str)
     state_ready = Signal(str)
+    trade_ready = Signal(str)
     status_ready = Signal(str)
     error_ready = Signal(str)
 
@@ -126,6 +127,67 @@ class OCRWorker(QThread):
         money = nearest(936, 16, lambda value: bool(re.fullmatch(r"\d[\d,]*\.\d{1,2}|\d[\d,]*", value.strip())))
         return f"IN-GAME DATE: {month} {year}     POPULATION: {population}     TREASURY: {money}"
 
+    @staticmethod
+    def extract_ostriv_trade(result):
+        """Parse the known 1920x1080 trade-panel layout from OCR text and positions."""
+        import re
+
+        items = []
+        if result is not None and result.txts and result.boxes is not None:
+            for index, value in enumerate(result.txts):
+                if index >= len(result.boxes) or not value:
+                    continue
+                box = result.boxes[index]
+                x = int(sum(float(point[0]) for point in box) / 4)
+                y = int(sum(float(point[1]) for point in box) / 4)
+                score = float(result.scores[index]) if result.scores and index < len(result.scores) else 0.0
+                if score >= 0.50:
+                    items.append((str(value).strip(), x, y, score))
+
+        texts = [value.lower() for value, _, _, _ in items]
+        trade_type = next((value.title() for value, _, _, _ in items
+                           if value.lower() in ("import", "export")), None)
+        if not trade_type or not any("offers" in value for value in texts) or not any("demands" in value for value in texts):
+            return "TRADE SCREEN: not detected"
+
+        def nearest(tx, ty, predicate, max_dx=150, max_dy=55):
+            found = []
+            for value, x, y, score in items:
+                if predicate(value):
+                    dx, dy = abs(x - tx), abs(y - ty)
+                    if dx <= max_dx and dy <= max_dy:
+                        found.append((dx + 2 * dy, -score, value))
+            return min(found)[2] if found else "—"
+
+        partner = nearest(1244, 141, lambda v: v.lower() in {
+            "merefa", "balakliya", "lymanivka", "barvinkove", "derkachi"
+        }, 180, 45)
+        distance = nearest(1244, 159, lambda v: "distance:" in v.lower(), 180, 30)
+        visiting = nearest(1251, 421, lambda v: "visiting for" in v.lower(), 220, 35)
+        spent = nearest(1188, 224, lambda v: bool(re.search(r"\d[\d,]*\.\d+\s+of\s+\d", v, re.I)), 170, 35)
+        selected = nearest(1282, 212, lambda v: bool(re.fullmatch(r"[A-Za-z][A-Za-z ]+", v)), 120, 35)
+        quantity = nearest(1290, 224, lambda v: bool(re.fullmatch(r"[\d,]+\s+of\s+[\d,]+", v)), 170, 35)
+
+        offers, demands = [], []
+        for value, x, y, score in items:
+            if not (470 <= y <= 730):
+                continue
+            match = re.fullmatch(r"(.+?)\s*\(([\d,]+)\)", value)
+            if not match:
+                continue
+            entry = f"{match.group(1).strip()} ({match.group(2)})"
+            if x < 1210:
+                offers.append((y, entry))
+            elif x > 1210:
+                demands.append((y, entry))
+
+        lines = [f"TRADE SCREEN: {trade_type}", f"PARTNER: {partner}",
+                 f"TRAVEL: {distance}", f"VISIT: {visiting}",
+                 f"SPENDING: {spent}", f"SELECTED GOOD: {selected} — {quantity}",
+                 "OFFERS: " + (", ".join(entry for _, entry in sorted(offers)) or "—"),
+                 "DEMANDS: " + (", ".join(entry for _, entry in sorted(demands)) or "—")]
+        return "\n".join(lines)
+
     def run(self):
         try:
             self.status_ready.emit("Loading offline text recognition…")
@@ -155,6 +217,7 @@ class OCRWorker(QThread):
                 image.thumbnail(OCR_MAX_SIZE, Image.Resampling.LANCZOS)
                 result = engine(np.asarray(image))
                 self.state_ready.emit(self.extract_ostriv_hud(result))
+                self.trade_ready.emit(self.extract_ostriv_trade(result))
                 lines = []
                 if result is not None and result.txts:
                     for index, (value, score) in enumerate(zip(result.txts, result.scores)):
@@ -208,6 +271,9 @@ class GovernorWindow(QMainWindow):
         self.ocr_status = QLabel("Starting offline text recognition…")
         self.game_state = QLabel("IN-GAME DATE: —     POPULATION: —     TREASURY: —")
         self.game_state.setStyleSheet("font-weight:bold;padding:6px;background:#20242a;color:#ffffff")
+        self.trade_state = QLabel("TRADE SCREEN: not detected")
+        self.trade_state.setWordWrap(True)
+        self.trade_state.setStyleSheet("padding:6px;background:#20242a;color:#ffffff")
 
         self.ocr_results = QTextEdit()
         self.ocr_results.setReadOnly(True)
@@ -241,6 +307,8 @@ class GovernorWindow(QMainWindow):
         layout.addWidget(self.ocr_status)
         layout.addWidget(QLabel("Recognized Ostriv game state"))
         layout.addWidget(self.game_state)
+        layout.addWidget(QLabel("Recognized Ostriv trade information"))
+        layout.addWidget(self.trade_state)
         layout.addWidget(self.ocr_results)
         layout.addWidget(QLabel("Activity log"))
         layout.addWidget(self.log)
@@ -256,6 +324,7 @@ class GovernorWindow(QMainWindow):
         self.ocr_worker = OCRWorker(self)
         self.ocr_worker.text_ready.connect(self.ocr_results.setPlainText)
         self.ocr_worker.state_ready.connect(self.game_state.setText)
+        self.ocr_worker.trade_ready.connect(self.trade_state.setText)
         self.ocr_worker.status_ready.connect(self.ocr_status.setText)
         self.ocr_worker.error_ready.connect(self.on_ocr_error)
         self.ocr_worker.start()
