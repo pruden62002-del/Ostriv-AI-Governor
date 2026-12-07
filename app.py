@@ -104,6 +104,7 @@ class OCRWorker(QThread):
     trade_ready = Signal(str)
     status_ready = Signal(str)
     error_ready = Signal(str)
+    resources_ready = Signal(str)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -216,6 +217,77 @@ class OCRWorker(QThread):
                  "DEMANDS: " + (", ".join(entry for _, entry in sorted(demands)) or "—")]
         return "\n".join(lines)
 
+    @staticmethod
+    def extract_ostriv_resources(result):
+        """Recognize the Stats > Resources table using its column headings and row positions."""
+        import re
+
+        if result is None or not result.txts or result.boxes is None:
+            return "RESOURCE TABLE: not detected"
+
+        words = []
+        for index, value in enumerate(result.txts):
+            if index >= len(result.boxes) or not value:
+                continue
+            box = result.boxes[index]
+            x = int(sum(float(point[0]) for point in box) / 4)
+            y = int(sum(float(point[1]) for point in box) / 4)
+            score = float(result.scores[index]) if result.scores and index < len(result.scores) else 0.0
+            if score >= 0.35:
+                words.append((str(value).strip(), x, y, score))
+
+        headers = ["Stored", "Produced", "Imported", "Bought", "Spent", "Exported", "Sold", "Perished"]
+        header_hits = {}
+        for header in headers:
+            matches = [(x, y, score) for value, x, y, score in words
+                       if value.lower().strip(" :") == header.lower()]
+            if matches:
+                header_hits[header] = max(matches, key=lambda item: item[2])
+
+        if len(header_hits) < 6:
+            return "RESOURCE TABLE: not detected"
+
+        header_y = sorted(item[1] for item in header_hits.values())[len(header_hits) // 2]
+        columns = sorted((item[0], name) for name, item in header_hits.items())
+        row_names = []
+        for value, x, y, score in words:
+            if x < columns[0][0] - 35 and y > header_y + 5 and re.search(r"[A-Za-z]", value):
+                cleaned = re.sub(r"[^A-Za-z0-9()' -]", "", value).strip()
+                if cleaned and len(cleaned) <= 32:
+                    row_names.append((y, cleaned))
+
+        # Merge OCR fragments on the same row, while avoiding duplicate labels.
+        grouped_names = []
+        for y, name in sorted(row_names):
+            if grouped_names and abs(y - grouped_names[-1][0]) <= 10:
+                if len(name) > len(grouped_names[-1][1]):
+                    grouped_names[-1] = (y, name)
+            else:
+                grouped_names.append((y, name))
+
+        if not grouped_names:
+            return "RESOURCE TABLE: headings detected; no resource rows read"
+
+        values_by_row = {i: {} for i in range(len(grouped_names))}
+        for value, x, y, score in words:
+            if not re.fullmatch(r"\d[\d,]*", value.replace(" ", "")):
+                continue
+            nearest_row = min(range(len(grouped_names)), key=lambda i: abs(grouped_names[i][0] - y))
+            row_y, row_name = grouped_names[nearest_row]
+            if abs(row_y - y) > 13:
+                continue
+            nearest_column = min(columns, key=lambda item: abs(item[0] - x))
+            if abs(nearest_column[0] - x) > 48:
+                continue
+            values_by_row[nearest_row][nearest_column[1]] = value.replace(",", "")
+
+        lines = ["RESOURCE TABLE: detected", "COLUMNS: " + " | ".join(headers)]
+        for index, (y, name) in enumerate(grouped_names[:30]):
+            row = values_by_row[index]
+            cells = [f"{column}={row.get(column, '—')}" for column in headers]
+            lines.append(f"{name}: " + "; ".join(cells))
+        return "\n".join(lines)
+
     def run(self):
         try:
             self.status_ready.emit("Loading offline text recognition…")
@@ -246,8 +318,10 @@ class OCRWorker(QThread):
                 result = engine(np.asarray(image))
                 hud_text = self.extract_ostriv_hud(result)
                 trade_text = self.extract_ostriv_trade(result)
+                resources_text = self.extract_ostriv_resources(result)
                 self.state_ready.emit(hud_text)
                 self.trade_ready.emit(trade_text)
+                self.resources_ready.emit(resources_text)
                 lines = []
                 if result is not None and result.txts:
                     for index, (value, score) in enumerate(zip(result.txts, result.scores)):
@@ -263,7 +337,7 @@ class OCRWorker(QThread):
                         lines.append(f"{value}   [{float(score):.0%}, {location}]")
 
                 try:
-                    save_observation_record(hud_text, trade_text, lines[:100])
+                    save_observation_record(hud_text, trade_text + "\\n" + resources_text, lines[:100])
                 except OSError as exc:
                     self.error_ready.emit(str(exc))
 
@@ -309,6 +383,10 @@ class GovernorWindow(QMainWindow):
         self.trade_state = QLabel("TRADE SCREEN: not detected")
         self.trade_state.setWordWrap(True)
         self.trade_state.setStyleSheet("padding:6px;background:#20242a;color:#ffffff")
+        self.resources_state = QTextEdit()
+        self.resources_state.setReadOnly(True)
+        self.resources_state.setMaximumHeight(150)
+        self.resources_state.setPlaceholderText("Recognized resource table data will appear here…")
 
         self.ocr_results = QTextEdit()
         self.ocr_results.setReadOnly(True)
@@ -344,6 +422,8 @@ class GovernorWindow(QMainWindow):
         layout.addWidget(self.game_state)
         layout.addWidget(QLabel("Recognized Ostriv trade information"))
         layout.addWidget(self.trade_state)
+        layout.addWidget(QLabel("Recognized Ostriv resource table"))
+        layout.addWidget(self.resources_state)
         layout.addWidget(self.ocr_results)
         layout.addWidget(QLabel("Activity log"))
         layout.addWidget(self.log)
@@ -360,6 +440,7 @@ class GovernorWindow(QMainWindow):
         self.ocr_worker.text_ready.connect(self.ocr_results.setPlainText)
         self.ocr_worker.state_ready.connect(self.game_state.setText)
         self.ocr_worker.trade_ready.connect(self.trade_state.setText)
+        self.ocr_worker.resources_ready.connect(self.resources_state.setPlainText)
         self.ocr_worker.status_ready.connect(self.ocr_status.setText)
         self.ocr_worker.error_ready.connect(self.on_ocr_error)
         self.ocr_worker.start()
