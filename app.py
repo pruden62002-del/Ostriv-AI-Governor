@@ -196,6 +196,8 @@ def recognize_game_events(result):
         ("ATTENTION", "STORAGE FULL", r"\bstorage is full\b"),
         ("ATTENTION", "FOOD VARIETY", r"\b(?:not\s+)?enough food variety\b"),
         ("ATTENTION", "WORKER SHORTAGE", r"\b(?:not enough workers|no workers available|lack of workers)\b"),
+        ("ATTENTION", "DELIVERY CART SHORTAGE", r"\bno usable carts for delivery\b"),
+        ("INFO", "MESSENGER ARRIVAL", r"\bMessenger from .+? is visiting now\b"),
         ("ATTENTION", "ACCESS / LOGISTICS", r"\b(?:cannot reach|can't reach|no access to)\b"),
         ("INFO", "CONSTRUCTION", r"\b(?:construction completed|building completed|finished construction|has been built)\b"),
         ("INFO", "AUTOSAVE", r"\bautosave(?:\.save)?:?\s*saved\b"),
@@ -210,7 +212,12 @@ def recognize_game_events(result):
                 key = (category, text.lower())
                 if key not in seen:
                     seen.add(key)
-                    events.append({"severity": severity, "category": category, "text": text[:180]})
+                    event = {"severity": severity, "category": category, "text": text[:180]}
+                    if category == "MESSENGER ARRIVAL":
+                        match = re.search(r"Messenger from (.+?) is visiting now", text, re.IGNORECASE)
+                        event["settlement"] = match.group(1).strip() if match else None
+                        event["trade_inspection_required"] = True
+                    events.append(event)
                 break
     return events
 
@@ -230,6 +237,13 @@ def build_decision_brief(events, resource_snapshot, resource_trends):
         lines.append("Investigate the population food mix, distribution, and household access to different food types.")
     if any(e["category"] == "WORKER SHORTAGE" for e in events):
         lines.append("Check staffing, illness, workplace access, and labor allocation.")
+    if any(e["category"] == "DELIVERY CART SHORTAGE" for e in events):
+        lines.append("Investigate usable cart availability, cart assignment, and delivery capacity before retrying the delivery.")
+    if any(e["category"] == "MESSENGER ARRIVAL" for e in events):
+        settlements = sorted({e.get("settlement") for e in events if e.get("settlement")})
+        lines.append("A visiting messenger was detected. Inspect the trade screen and review offers/demands; no trade action has been taken.")
+        if settlements:
+            lines.append("Messenger settlement: " + ", ".join(settlements))
     lines.append("This is a prioritized observation summary, not an instruction to change the town.")
     return "\n".join(lines)
 
