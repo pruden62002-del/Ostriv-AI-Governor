@@ -237,12 +237,37 @@ class OCRWorker(QThread):
                 words.append((str(value).strip(), x, y, score))
 
         headers = ["Stored", "Produced", "Imported", "Bought", "Spent", "Exported", "Sold", "Perished"]
-        header_hits = {}
+        # First locate the table's header row. OCR may also see the word
+        # "Spent" in the graph legend; choosing the highest-confidence match
+        # globally can incorrectly select that distant graph label.
+        header_candidates = {}
         for header in headers:
             matches = [(x, y, score) for value, x, y, score in words
                        if value.lower().strip(" :") == header.lower()]
             if matches:
-                header_hits[header] = max(matches, key=lambda item: item[2])
+                header_candidates[header] = matches
+
+        if len(header_candidates) < 6:
+            return "RESOURCE TABLE: not detected"
+
+        candidate_ys = [item[1] for matches in header_candidates.values() for item in matches]
+        y_centers = sorted(candidate_ys)
+        best_y = None
+        best_count = -1
+        for candidate_y in y_centers:
+            count = sum(
+                1 for matches in header_candidates.values()
+                if any(abs(y - candidate_y) <= 12 for x, y, score in matches)
+            )
+            if count > best_count:
+                best_count = count
+                best_y = candidate_y
+
+        header_hits = {}
+        for header, matches in header_candidates.items():
+            near = [item for item in matches if abs(item[1] - best_y) <= 12]
+            if near:
+                header_hits[header] = min(near, key=lambda item: (abs(item[1] - best_y), -item[2]))
 
         if len(header_hits) < 6:
             return "RESOURCE TABLE: not detected"
