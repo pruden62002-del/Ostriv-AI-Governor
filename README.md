@@ -14,7 +14,9 @@ This version captures the primary monitor and performs **offline OCR (text recog
 - Full-resolution screenshots can still be saved.
 - Pause/Resume observation and F8 pause are available.
 - The first game-specific HUD parser displays the in-game month/year, population, and treasury. It uses approximate screen coordinates observed at 1920×1080 and should be validated against additional saves and screen layouts.
-- Food, wood, other resources, building status, and warnings are not yet classified.
+- An initial trade-screen parser recognizes the observed import/export layout, trading partner, travel/visit timing, spending and quantity limits, and goods listed under Offers and Demands. It is calibrated to the user's observed 1920×1080 layout and must be validated in-game.
+- The confirmed “Storage is full” icon is a building-level condition that can appear at warehouses, trading posts, and trading docks. It is not yet automatically detected or acted upon.
+- Food, wood, other resources, and most building statuses are not yet classified.
 - The app does not click/type, make settlement decisions, or autonomously control Ostriv.
 - It does not modify Ostriv saves.
 
@@ -27,6 +29,6 @@ Extract the entire Windows build folder and run `OstrivAIGovernor.exe`. Keep the
 ## Next development stages
 
 1. Validate the month/year/population/treasury parser across different game states and UI layouts.
-2. Identify and classify food, wood, other resources, building status, and alerts.
+2. Validate trade-screen parsing and identify food, wood, other resources, building status, and alerts.
 3. Track values over time and store settlement state locally.
 4. Add a decision engine, then carefully verified game controls.
