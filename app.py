@@ -28,13 +28,50 @@ APP_DATA_DIR.mkdir(parents=True, exist_ok=True)
 SCREENSHOT_DIR.mkdir(parents=True, exist_ok=True)
 
 
-def save_observation_record(hud_text, trade_text, recognized_text):
+def parse_resource_snapshot(resources_text):
+    """Convert the readable resource table into structured data.
+
+    Missing OCR cells stay None; an explicitly detected 0 stays integer zero.
+    """
+    import re
+
+    snapshot = []
+    headers = ["Stored", "Produced", "Imported", "Bought", "Spent", "Exported", "Sold", "Perished"]
+    for line in resources_text.splitlines():
+        if ":" not in line or line.startswith(("RESOURCE TABLE:", "COLUMNS:", "DETECTED COLUMN CENTERS:")):
+            continue
+        name, cells_text = line.split(":", 1)
+        if "=" not in cells_text:
+            continue
+        cells = {}
+        for cell in cells_text.split(";"):
+            if "=" not in cell:
+                continue
+            column, raw_value = cell.split("=", 1)
+            column, raw_value = column.strip(), raw_value.strip()
+            if column not in headers:
+                continue
+            if raw_value in ("—", "-", ""):
+                cells[column] = None
+            elif raw_value == "∞":
+                cells[column] = "infinity"
+            elif re.fullmatch(r"\d+", raw_value.replace(",", "")):
+                cells[column] = int(raw_value.replace(",", ""))
+            else:
+                cells[column] = None
+        if cells:
+            snapshot.append({"resource": name.strip(), "values": cells})
+    return snapshot
+
+
+def save_observation_record(hud_text, trade_text, recognized_text, resource_snapshot=None):
     """Append one compact, timestamped observation for future trend analysis."""
     record = {
         "timestamp": datetime.now().astimezone().isoformat(timespec="seconds"),
         "hud": hud_text,
         "trade": trade_text,
         "recognized_text": recognized_text,
+        "resource_snapshot": resource_snapshot or [],
     }
     try:
         if OBSERVATION_LOG.exists() and OBSERVATION_LOG.stat().st_size > 10 * 1024 * 1024:
@@ -384,7 +421,8 @@ class OCRWorker(QThread):
                         lines.append(f"{value}   [{float(score):.0%}, {location}]")
 
                 try:
-                    save_observation_record(hud_text, trade_text + "\\n" + resources_text, lines[:100])
+                    resource_snapshot = parse_resource_snapshot(resources_text)
+                    save_observation_record(hud_text, trade_text + "\\n" + resources_text, lines[:100], resource_snapshot)
                 except OSError as exc:
                     self.error_ready.emit(str(exc))
 
