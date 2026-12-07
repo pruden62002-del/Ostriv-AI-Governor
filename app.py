@@ -248,13 +248,12 @@ class OCRWorker(QThread):
             return "RESOURCE TABLE: not detected"
 
         header_y = sorted(item[1] for item in header_hits.values())[len(header_hits) // 2]
-        columns = sorted((item[0], name) for name, item in header_hits.items())
-        first_column_x = columns[0][0]
-        last_column_x = columns[-1][0]
-        column_boundaries = [
-            (columns[index][0] + columns[index + 1][0]) / 2
-            for index in range(len(columns) - 1)
-        ]
+        # Use the actual detected center of each named header. Midpoint boundaries
+        # can shift a value into its neighbor when one header is missed or duplicated.
+        columns = {name: item[0] for name, item in header_hits.items()}
+        first_column_x = min(columns.values())
+        last_column_x = max(columns.values())
+        column_centers = sorted((x, name) for name, x in columns.items())
 
         row_names = []
         for value, x, y, score in words:
@@ -292,13 +291,19 @@ class OCRWorker(QThread):
             if abs(row_y - y) > 18:
                 continue
 
-            column_index = 0
-            while column_index < len(column_boundaries) and x >= column_boundaries[column_index]:
-                column_index += 1
-            column_name = columns[column_index][1]
+            # Assign each number to the closest detected column heading.
+            column_x, column_name = min(column_centers, key=lambda item: abs(item[0] - x))
+            if abs(column_x - x) > 42:
+                continue
             values_by_row[nearest_row][column_name] = compact_value
 
-        lines = ["RESOURCE TABLE: detected", "COLUMNS: " + " | ".join(headers)]
+        lines = [
+            "RESOURCE TABLE: detected",
+            "COLUMNS: " + " | ".join(headers),
+            "DETECTED COLUMN CENTERS: " + " | ".join(
+                f"{name} x={columns[name]}" for name in headers if name in columns
+            ),
+        ]
         for index, (y, name) in enumerate(grouped_names[:30]):
             row = values_by_row[index]
             cells = [f"{column}={row.get(column, '—')}" for column in headers]
