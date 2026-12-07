@@ -133,7 +133,7 @@ def analyze_resource_trends(snapshot, hud_text=""):
         # A backwards in-game calendar jump usually means a different/older save.
         import re
         def date_key(value):
-            match = re.search(r"([A-Za-z]+)\\s+(\\d{4})", value)
+            match = re.search(r"([A-Za-z]+)\s+(\d{4})", value)
             if not match:
                 return None
             months = {name.lower(): index for index, name in enumerate(
@@ -184,7 +184,54 @@ def analyze_resource_trends(snapshot, hud_text=""):
         return f"RESOURCE TRENDS: unable to compare observations ({exc})"
 
 
-def save_observation_record(hud_text, trade_text, recognized_text, resource_snapshot=None):
+def recognize_game_events(result):
+    """Extract conservative event signals from visible OCR text."""
+    import re
+    if result is None or not result.txts:
+        return []
+    events, seen = [], set()
+    patterns = [
+        ("URGENT", "ILLNESS", r"\bhas (?:the )?(?:flu|plague|cholera|typhus|smallpox)\b|\b(?:is ill|is sick)\b"),
+        ("URGENT", "DEATH", r"\bhas died\b|\bdied\b"),
+        ("ATTENTION", "STORAGE FULL", r"\bstorage is full\b"),
+        ("ATTENTION", "WORKER SHORTAGE", r"\b(?:not enough workers|no workers available|lack of workers)\b"),
+        ("ATTENTION", "ACCESS / LOGISTICS", r"\b(?:cannot reach|can't reach|no access to)\b"),
+        ("INFO", "CONSTRUCTION", r"\b(?:construction completed|building completed|finished construction|has been built)\b"),
+        ("INFO", "AUTOSAVE", r"\bautosave(?:\.save)?:?\s*saved\b"),
+        ("ATTENTION", "PRODUCTION WARNING", r"\b(?:production stopped|production halted|out of raw materials)\b"),
+    ]
+    for raw in result.txts:
+        text = str(raw).strip()
+        if not text:
+            continue
+        for severity, category, pattern in patterns:
+            if re.search(pattern, text, re.IGNORECASE):
+                key = (category, text.lower())
+                if key not in seen:
+                    seen.add(key)
+                    events.append({"severity": severity, "category": category, "text": text[:180]})
+                break
+    return events
+
+
+def build_decision_brief(events, resource_snapshot, resource_trends):
+    """Rank observed issues for a future decision engine; never issue game actions."""
+    urgent = [e for e in events if e["severity"] == "URGENT"]
+    attention = [e for e in events if e["severity"] == "ATTENTION"]
+    lines = ["GOVERNOR PRIORITY REVIEW — recommendations only; no game controls active"]
+    lines.append("URGENT: " + (" | ".join(f'{e["category"]}: {e["text"]}' for e in urgent[:4]) if urgent else "none detected"))
+    lines.append("NEEDS ATTENTION: " + (" | ".join(f'{e["category"]}: {e["text"]}' for e in attention[:6]) if attention else "none detected"))
+    if any(e["category"] == "ILLNESS" for e in events):
+        lines.append("Investigate affected household/workplace and available labor.")
+    if any(e["category"] == "STORAGE FULL" for e in events):
+        lines.append("Identify the affected building and its stored goods before expanding capacity.")
+    if any(e["category"] == "WORKER SHORTAGE" for e in events):
+        lines.append("Check staffing, illness, workplace access, and labor allocation.")
+    lines.append("This is a prioritized observation summary, not an instruction to change the town.")
+    return "\n".join(lines)
+
+
+def save_observation_record(hud_text, trade_text, recognized_text, resource_snapshot=None, events=None):
     """Append one compact, timestamped observation for future trend analysis."""
     record = {
         "timestamp": datetime.now().astimezone().isoformat(timespec="seconds"),
@@ -192,6 +239,7 @@ def save_observation_record(hud_text, trade_text, recognized_text, resource_snap
         "trade": trade_text,
         "recognized_text": recognized_text,
         "resource_snapshot": resource_snapshot or [],
+        "events": events or [],
     }
     try:
         if OBSERVATION_LOG.exists() and OBSERVATION_LOG.stat().st_size > 10 * 1024 * 1024:
@@ -263,6 +311,8 @@ class OCRWorker(QThread):
     error_ready = Signal(str)
     resources_ready = Signal(str)
     resource_insights_ready = Signal(str)
+    events_ready = Signal(str)
+    decision_brief_ready = Signal(str)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -530,7 +580,12 @@ class OCRWorker(QThread):
                 parsed_snapshot = parse_resource_snapshot(resources_text)
                 resource_insights = analyze_resource_snapshot(parsed_snapshot)
                 resource_trends = analyze_resource_trends(parsed_snapshot, hud_text)
+                events = recognize_game_events(result)
+                event_lines = ["GAME EVENTS: " + (str(len(events)) + " detected" if events else "no known event phrases detected")]
+                event_lines.extend(f'[{item["severity"]}] {item["category"]}: {item["text"]}' for item in events[:12])
+                self.events_ready.emit("\n".join(event_lines))
                 self.resource_insights_ready.emit(resource_insights + "\n\n" + resource_trends)
+                self.decision_brief_ready.emit(build_decision_brief(events, parsed_snapshot, resource_trends))
                 lines = []
                 if result is not None and result.txts:
                     for index, (value, score) in enumerate(zip(result.txts, result.scores)):
@@ -547,7 +602,7 @@ class OCRWorker(QThread):
 
                 try:
                     resource_snapshot = parse_resource_snapshot(resources_text)
-                    save_observation_record(hud_text, trade_text + "\n" + resources_text, lines[:100], resource_snapshot)
+                    save_observation_record(hud_text, trade_text + "\n" + resources_text, lines[:100], resource_snapshot, events)
                 except OSError as exc:
                     self.error_ready.emit(str(exc))
 
@@ -603,6 +658,16 @@ class GovernorWindow(QMainWindow):
         self.resource_insights.setMaximumHeight(170)
         self.resource_insights.setPlaceholderText("Evidence-based resource warnings will appear here…")
 
+        self.events_state = QTextEdit()
+        self.events_state.setReadOnly(True)
+        self.events_state.setMaximumHeight(120)
+        self.events_state.setPlaceholderText("Recognized game notifications and event signals will appear here…")
+
+        self.decision_brief = QTextEdit()
+        self.decision_brief.setReadOnly(True)
+        self.decision_brief.setMaximumHeight(130)
+        self.decision_brief.setPlaceholderText("Prioritized town observations will appear here…")
+
         self.ocr_results = QTextEdit()
         self.ocr_results.setReadOnly(True)
         self.ocr_results.setPlaceholderText("Recognized screen text will appear here…")
@@ -641,6 +706,10 @@ class GovernorWindow(QMainWindow):
         layout.addWidget(self.resources_state)
         layout.addWidget(QLabel("Resource insights (screening only)"))
         layout.addWidget(self.resource_insights)
+        layout.addWidget(QLabel("Recognized game events"))
+        layout.addWidget(self.events_state)
+        layout.addWidget(QLabel("Governor priority review (recommendations only)"))
+        layout.addWidget(self.decision_brief)
         layout.addWidget(self.ocr_results)
         layout.addWidget(QLabel("Activity log"))
         layout.addWidget(self.log)
@@ -659,6 +728,8 @@ class GovernorWindow(QMainWindow):
         self.ocr_worker.trade_ready.connect(self.trade_state.setText)
         self.ocr_worker.resources_ready.connect(self.resources_state.setPlainText)
         self.ocr_worker.resource_insights_ready.connect(self.resource_insights.setPlainText)
+        self.ocr_worker.events_ready.connect(self.events_state.setPlainText)
+        self.ocr_worker.decision_brief_ready.connect(self.decision_brief.setPlainText)
         self.ocr_worker.status_ready.connect(self.ocr_status.setText)
         self.ocr_worker.error_ready.connect(self.on_ocr_error)
         self.ocr_worker.start()
