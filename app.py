@@ -1,6 +1,9 @@
 import sys
+import os
+import json
 import time
 import threading
+from datetime import datetime
 from pathlib import Path
 
 import mss
@@ -16,8 +19,33 @@ from PySide6.QtWidgets import (
 )
 
 APP_DIR = Path(__file__).resolve().parent
-SCREENSHOT_DIR = APP_DIR / "screenshots"
-SCREENSHOT_DIR.mkdir(exist_ok=True)
+# Keep user data outside the install folder so app updates do not erase it.
+LOCAL_DATA_ROOT = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData" / "Local"))
+APP_DATA_DIR = LOCAL_DATA_ROOT / "OstrivAIGovernor"
+SCREENSHOT_DIR = APP_DATA_DIR / "screenshots"
+OBSERVATION_LOG = APP_DATA_DIR / "observations.jsonl"
+APP_DATA_DIR.mkdir(parents=True, exist_ok=True)
+SCREENSHOT_DIR.mkdir(parents=True, exist_ok=True)
+
+
+def save_observation_record(hud_text, trade_text, recognized_text):
+    """Append one compact, timestamped observation for future trend analysis."""
+    record = {
+        "timestamp": datetime.now().astimezone().isoformat(timespec="seconds"),
+        "hud": hud_text,
+        "trade": trade_text,
+        "recognized_text": recognized_text,
+    }
+    try:
+        if OBSERVATION_LOG.exists() and OBSERVATION_LOG.stat().st_size > 10 * 1024 * 1024:
+            backup = OBSERVATION_LOG.with_suffix(".jsonl.1")
+            if backup.exists():
+                backup.unlink()
+            OBSERVATION_LOG.replace(backup)
+        with OBSERVATION_LOG.open("a", encoding="utf-8") as log_file:
+            log_file.write(json.dumps(record, ensure_ascii=False) + "\n")
+    except Exception as exc:
+        raise OSError(f"Could not save observation history: {exc}") from exc
 
 PREVIEW_FPS = 15
 PREVIEW_MAX_SIZE = (960, 540)
@@ -216,8 +244,10 @@ class OCRWorker(QThread):
                 image = frame.copy()
                 image.thumbnail(OCR_MAX_SIZE, Image.Resampling.LANCZOS)
                 result = engine(np.asarray(image))
-                self.state_ready.emit(self.extract_ostriv_hud(result))
-                self.trade_ready.emit(self.extract_ostriv_trade(result))
+                hud_text = self.extract_ostriv_hud(result)
+                trade_text = self.extract_ostriv_trade(result)
+                self.state_ready.emit(hud_text)
+                self.trade_ready.emit(trade_text)
                 lines = []
                 if result is not None and result.txts:
                     for index, (value, score) in enumerate(zip(result.txts, result.scores)):
@@ -231,6 +261,11 @@ class OCRWorker(QThread):
                         else:
                             location = "position unknown"
                         lines.append(f"{value}   [{float(score):.0%}, {location}]")
+
+                try:
+                    save_observation_record(hud_text, trade_text, lines[:100])
+                except OSError as exc:
+                    self.error_ready.emit(str(exc))
 
                 if lines:
                     header = (
@@ -342,6 +377,8 @@ class GovernorWindow(QMainWindow):
             "confidence; top-HUD date, population, and treasury are now parsed from observed positions."
         )
         self.write_log("Observation only: no game controls are active.")
+        self.write_log(f"Persistent data folder: {APP_DATA_DIR}")
+        self.write_log("Timestamped OCR observations are being saved locally for future trend analysis.")
 
     def write_log(self, message):
         self.log.append(f"{time.strftime('%H:%M:%S')}  {message}")
