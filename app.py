@@ -278,7 +278,8 @@ class OCRWorker(QThread):
         values_by_row = {i: {} for i in range(len(grouped_names))}
         for value, x, y, score in words:
             compact_value = value.replace(" ", "").replace(",", "")
-            if not re.fullmatch(r"\d+", compact_value):
+            # Ostriv uses an infinity symbol for resources without a storage cap.
+            if not re.fullmatch(r"(?:\d+|∞)", compact_value):
                 continue
             # The graph and its year labels sit to the right of this table.
             if x < first_column_x - 35 or x > last_column_x + 35:
@@ -286,7 +287,9 @@ class OCRWorker(QThread):
 
             nearest_row = min(range(len(grouped_names)), key=lambda i: abs(grouped_names[i][0] - y))
             row_y, _ = grouped_names[nearest_row]
-            if abs(row_y - y) > 13:
+            # OCR boxes for row labels and values can have slightly different
+            # vertical centers; allow more tolerance while assigning to the nearest row.
+            if abs(row_y - y) > 18:
                 continue
 
             column_index = 0
