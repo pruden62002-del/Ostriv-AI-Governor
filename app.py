@@ -97,7 +97,7 @@ def analyze_resource_snapshot(snapshot):
         lines.append("No visible resource has both zero stored and recorded spending.")
 
     lines.append("These are screening signals, not automatic build/trade decisions. Missing cells remain unknown; stock thresholds and production trends need more observations.")
-    return "\\n".join(lines)
+    return "\n".join(lines)
 
 
 RESOURCE_TREND_FILE = APP_DATA_DIR / "resource_trends.json"
@@ -179,7 +179,7 @@ def analyze_resource_trends(snapshot, hud_text=""):
         lines.append("STOCK DECREASES: " + ("; ".join(decreases[:8]) if decreases else "none detected"))
         lines.append("NEW RECORDED SPOILAGE: " + ("; ".join(spoilage[:8]) if spoilage else "none detected"))
         lines.append("Changes are between observations, not production rates or proof of a shortage.")
-        return "\\n".join(lines)
+        return "\n".join(lines)
     except Exception as exc:
         return f"RESOURCE TRENDS: unable to compare observations ({exc})"
 
@@ -530,7 +530,7 @@ class OCRWorker(QThread):
                 parsed_snapshot = parse_resource_snapshot(resources_text)
                 resource_insights = analyze_resource_snapshot(parsed_snapshot)
                 resource_trends = analyze_resource_trends(parsed_snapshot, hud_text)
-                self.resource_insights_ready.emit(resource_insights + "\\n\\n" + resource_trends)
+                self.resource_insights_ready.emit(resource_insights + "\n\n" + resource_trends)
                 lines = []
                 if result is not None and result.txts:
                     for index, (value, score) in enumerate(zip(result.txts, result.scores)):
@@ -547,7 +547,7 @@ class OCRWorker(QThread):
 
                 try:
                     resource_snapshot = parse_resource_snapshot(resources_text)
-                    save_observation_record(hud_text, trade_text + "\\n" + resources_text, lines[:100], resource_snapshot)
+                    save_observation_record(hud_text, trade_text + "\n" + resources_text, lines[:100], resource_snapshot)
                 except OSError as exc:
                     self.error_ready.emit(str(exc))
 
