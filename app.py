@@ -100,6 +100,90 @@ def analyze_resource_snapshot(snapshot):
     return "\\n".join(lines)
 
 
+RESOURCE_TREND_FILE = APP_DATA_DIR / "resource_trends.json"
+
+
+def analyze_resource_trends(snapshot, hud_text=""):
+    """Compare current stored quantities with the last saved observation.
+
+    Only current stock and increases in cumulative Perished totals are reported.
+    Other cumulative columns are intentionally not treated as interval rates.
+    """
+    if not snapshot:
+        return "RESOURCE TRENDS: waiting for a readable resource table."
+
+    try:
+        game_date = hud_text.split("IN-GAME DATE:", 1)[1].split("POPULATION:", 1)[0].strip() if "IN-GAME DATE:" in hud_text else ""
+        current = {
+            item.get("resource", "Unknown"): {
+                "Stored": item.get("values", {}).get("Stored"),
+                "Perished": item.get("values", {}).get("Perished"),
+            }
+            for item in snapshot
+        }
+
+        previous = {}
+        previous_date = ""
+        if RESOURCE_TREND_FILE.exists():
+            with RESOURCE_TREND_FILE.open("r", encoding="utf-8") as source:
+                saved = json.load(source)
+            previous = saved.get("resources", {})
+            previous_date = saved.get("game_date", "")
+
+        # A backwards in-game calendar jump usually means a different/older save.
+        import re
+        def date_key(value):
+            match = re.search(r"([A-Za-z]+)\\s+(\\d{4})", value)
+            if not match:
+                return None
+            months = {name.lower(): index for index, name in enumerate(
+                ("January", "February", "March", "April", "May", "June",
+                 "July", "August", "September", "October", "November", "December"), 1)}
+            month = months.get(match.group(1).lower())
+            return (int(match.group(2)), month) if month else None
+
+        old_key, new_key = date_key(previous_date), date_key(game_date)
+        if old_key and new_key and new_key < old_key:
+            previous = {}
+
+        if not previous:
+            RESOURCE_TREND_FILE.parent.mkdir(parents=True, exist_ok=True)
+            with RESOURCE_TREND_FILE.open("w", encoding="utf-8") as target:
+                json.dump({"game_date": game_date, "resources": current}, target, ensure_ascii=False, indent=2)
+            return ("RESOURCE TRENDS: baseline saved. Keep the Resources table open; "
+                    "the Governor needs another observation to calculate changes.")
+
+        increases, decreases, spoilage = [], [], []
+        for name, values in current.items():
+            old = previous.get(name, {})
+            now_stock, old_stock = values.get("Stored"), old.get("Stored")
+            if isinstance(now_stock, int) and isinstance(old_stock, int):
+                delta = now_stock - old_stock
+                if delta > 0:
+                    increases.append(f"{name}: +{delta:,} stored")
+                elif delta < 0:
+                    decreases.append(f"{name}: {delta:,} stored")
+            now_perished, old_perished = values.get("Perished"), old.get("Perished")
+            if isinstance(now_perished, int) and isinstance(old_perished, int):
+                delta = now_perished - old_perished
+                if delta > 0:
+                    spoilage.append(f"{name}: +{delta:,} perished")
+
+        # Save only a changed observation, so identical scans do not create false trends.
+        if current != previous or game_date != previous_date:
+            with RESOURCE_TREND_FILE.open("w", encoding="utf-8") as target:
+                json.dump({"game_date": game_date, "resources": current}, target, ensure_ascii=False, indent=2)
+
+        lines = ["RESOURCE TRENDS: comparison with previous saved observation"]
+        lines.append("STOCK INCREASES: " + ("; ".join(increases[:8]) if increases else "none detected"))
+        lines.append("STOCK DECREASES: " + ("; ".join(decreases[:8]) if decreases else "none detected"))
+        lines.append("NEW RECORDED SPOILAGE: " + ("; ".join(spoilage[:8]) if spoilage else "none detected"))
+        lines.append("Changes are between observations, not production rates or proof of a shortage.")
+        return "\\n".join(lines)
+    except Exception as exc:
+        return f"RESOURCE TRENDS: unable to compare observations ({exc})"
+
+
 def save_observation_record(hud_text, trade_text, recognized_text, resource_snapshot=None):
     """Append one compact, timestamped observation for future trend analysis."""
     record = {
@@ -443,8 +527,10 @@ class OCRWorker(QThread):
                 self.state_ready.emit(hud_text)
                 self.trade_ready.emit(trade_text)
                 self.resources_ready.emit(resources_text)
-                resource_insights = analyze_resource_snapshot(parse_resource_snapshot(resources_text))
-                self.resource_insights_ready.emit(resource_insights)
+                parsed_snapshot = parse_resource_snapshot(resources_text)
+                resource_insights = analyze_resource_snapshot(parsed_snapshot)
+                resource_trends = analyze_resource_trends(parsed_snapshot, hud_text)
+                self.resource_insights_ready.emit(resource_insights + "\\n\\n" + resource_trends)
                 lines = []
                 if result is not None and result.txts:
                     for index, (value, score) in enumerate(zip(result.txts, result.scores)):
