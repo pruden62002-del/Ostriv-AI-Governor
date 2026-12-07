@@ -64,6 +64,42 @@ def parse_resource_snapshot(resources_text):
     return snapshot
 
 
+def analyze_resource_snapshot(snapshot):
+    """Produce conservative, evidence-based notes from one observed resource table."""
+    if not snapshot:
+        return "No resource snapshot available. Open Stats > Resources to analyze stocks."
+
+    spoilage = []
+    possible_stockouts = []
+    for item in snapshot:
+        name = item.get("resource", "Unknown resource")
+        values = item.get("values", {})
+        stored = values.get("Stored")
+        spent = values.get("Spent")
+        perished = values.get("Perished")
+
+        if isinstance(perished, int) and perished > 0:
+            spoilage.append(f"{name}: {perished:,} perished")
+        if stored == 0 and isinstance(spent, int) and spent > 0:
+            possible_stockouts.append(f"{name}: 0 stored; {spent:,} spent")
+
+    lines = [f"RESOURCE REVIEW: {len(snapshot)} resources read"]
+    if spoilage:
+        lines.append(f"SPOILAGE RECORDED ({len(spoilage)}):")
+        lines.extend(f"• {entry}" for entry in spoilage[:10])
+    else:
+        lines.append("No recorded spoilage found in the visible rows.")
+
+    if possible_stockouts:
+        lines.append(f"POSSIBLE STOCKOUTS ({len(possible_stockouts)}):")
+        lines.extend(f"• {entry}" for entry in possible_stockouts[:10])
+    else:
+        lines.append("No visible resource has both zero stored and recorded spending.")
+
+    lines.append("These are screening signals, not automatic build/trade decisions. Missing cells remain unknown; stock thresholds and production trends need more observations.")
+    return "\\n".join(lines)
+
+
 def save_observation_record(hud_text, trade_text, recognized_text, resource_snapshot=None):
     """Append one compact, timestamped observation for future trend analysis."""
     record = {
@@ -142,6 +178,7 @@ class OCRWorker(QThread):
     status_ready = Signal(str)
     error_ready = Signal(str)
     resources_ready = Signal(str)
+    resource_insights_ready = Signal(str)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -406,6 +443,8 @@ class OCRWorker(QThread):
                 self.state_ready.emit(hud_text)
                 self.trade_ready.emit(trade_text)
                 self.resources_ready.emit(resources_text)
+                resource_insights = analyze_resource_snapshot(parse_resource_snapshot(resources_text))
+                self.resource_insights_ready.emit(resource_insights)
                 lines = []
                 if result is not None and result.txts:
                     for index, (value, score) in enumerate(zip(result.txts, result.scores)):
@@ -473,6 +512,11 @@ class GovernorWindow(QMainWindow):
         self.resources_state.setMaximumHeight(150)
         self.resources_state.setPlaceholderText("Recognized resource table data will appear here…")
 
+        self.resource_insights = QTextEdit()
+        self.resource_insights.setReadOnly(True)
+        self.resource_insights.setMaximumHeight(170)
+        self.resource_insights.setPlaceholderText("Evidence-based resource warnings will appear here…")
+
         self.ocr_results = QTextEdit()
         self.ocr_results.setReadOnly(True)
         self.ocr_results.setPlaceholderText("Recognized screen text will appear here…")
@@ -509,6 +553,8 @@ class GovernorWindow(QMainWindow):
         layout.addWidget(self.trade_state)
         layout.addWidget(QLabel("Recognized Ostriv resource table"))
         layout.addWidget(self.resources_state)
+        layout.addWidget(QLabel("Resource insights (screening only)"))
+        layout.addWidget(self.resource_insights)
         layout.addWidget(self.ocr_results)
         layout.addWidget(QLabel("Activity log"))
         layout.addWidget(self.log)
@@ -526,6 +572,7 @@ class GovernorWindow(QMainWindow):
         self.ocr_worker.state_ready.connect(self.game_state.setText)
         self.ocr_worker.trade_ready.connect(self.trade_state.setText)
         self.ocr_worker.resources_ready.connect(self.resources_state.setPlainText)
+        self.ocr_worker.resource_insights_ready.connect(self.resource_insights.setPlainText)
         self.ocr_worker.status_ready.connect(self.ocr_status.setText)
         self.ocr_worker.error_ready.connect(self.on_ocr_error)
         self.ocr_worker.start()
