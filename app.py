@@ -219,7 +219,7 @@ class OCRWorker(QThread):
 
     @staticmethod
     def extract_ostriv_resources(result):
-        """Recognize the Stats > Resources table using its column headings and row positions."""
+        """Recognize the Stats > Resources table while excluding the graph to its right."""
         import re
 
         if result is None or not result.txts or result.boxes is None:
@@ -249,14 +249,21 @@ class OCRWorker(QThread):
 
         header_y = sorted(item[1] for item in header_hits.values())[len(header_hits) // 2]
         columns = sorted((item[0], name) for name, item in header_hits.items())
+        first_column_x = columns[0][0]
+        last_column_x = columns[-1][0]
+        column_boundaries = [
+            (columns[index][0] + columns[index + 1][0]) / 2
+            for index in range(len(columns) - 1)
+        ]
+
         row_names = []
         for value, x, y, score in words:
-            if x < columns[0][0] - 35 and y > header_y + 5 and re.search(r"[A-Za-z]", value):
-                cleaned = re.sub(r"[^A-Za-z0-9()' -]", "", value).strip()
-                if cleaned and len(cleaned) <= 32:
-                    row_names.append((y, cleaned))
+            if first_column_x - 180 <= x < first_column_x - 35 and y > header_y + 5:
+                if re.search(r"[A-Za-z]", value):
+                    cleaned = re.sub(r"[^A-Za-z0-9()' -]", "", value).strip()
+                    if cleaned and len(cleaned) <= 32:
+                        row_names.append((y, cleaned))
 
-        # Merge OCR fragments on the same row, while avoiding duplicate labels.
         grouped_names = []
         for y, name in sorted(row_names):
             if grouped_names and abs(y - grouped_names[-1][0]) <= 10:
@@ -270,16 +277,23 @@ class OCRWorker(QThread):
 
         values_by_row = {i: {} for i in range(len(grouped_names))}
         for value, x, y, score in words:
-            if not re.fullmatch(r"\d[\d,]*", value.replace(" ", "")):
+            compact_value = value.replace(" ", "").replace(",", "")
+            if not re.fullmatch(r"\d+", compact_value):
                 continue
+            # The graph and its year labels sit to the right of this table.
+            if x < first_column_x - 35 or x > last_column_x + 35:
+                continue
+
             nearest_row = min(range(len(grouped_names)), key=lambda i: abs(grouped_names[i][0] - y))
-            row_y, row_name = grouped_names[nearest_row]
+            row_y, _ = grouped_names[nearest_row]
             if abs(row_y - y) > 13:
                 continue
-            nearest_column = min(columns, key=lambda item: abs(item[0] - x))
-            if abs(nearest_column[0] - x) > 48:
-                continue
-            values_by_row[nearest_row][nearest_column[1]] = value.replace(",", "")
+
+            column_index = 0
+            while column_index < len(column_boundaries) and x >= column_boundaries[column_index]:
+                column_index += 1
+            column_name = columns[column_index][1]
+            values_by_row[nearest_row][column_name] = compact_value
 
         lines = ["RESOURCE TABLE: detected", "COLUMNS: " + " | ".join(headers)]
         for index, (y, name) in enumerate(grouped_names[:30]):
