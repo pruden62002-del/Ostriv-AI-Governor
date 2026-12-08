@@ -24,6 +24,7 @@ LOCAL_DATA_ROOT = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData" / 
 APP_DATA_DIR = LOCAL_DATA_ROOT / "OstrivAIGovernor"
 SCREENSHOT_DIR = APP_DATA_DIR / "screenshots"
 OBSERVATION_LOG = APP_DATA_DIR / "observations.jsonl"
+EVENT_HISTORY_FILE = APP_DATA_DIR / "event_history.json"
 APP_DATA_DIR.mkdir(parents=True, exist_ok=True)
 SCREENSHOT_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -248,6 +249,61 @@ def build_decision_brief(events, resource_snapshot, resource_trends):
     return "\n".join(lines)
 
 
+def update_event_history(events):
+    """Persist recognized event signals across scans and app restarts."""
+    now = datetime.now().astimezone().isoformat(timespec="seconds")
+    try:
+        if EVENT_HISTORY_FILE.exists():
+            with EVENT_HISTORY_FILE.open("r", encoding="utf-8") as source:
+                history = json.load(source)
+        else:
+            history = []
+        by_key = {
+            (item.get("category"), " ".join(item.get("text", "").lower().split())): item
+            for item in history
+        }
+        for event in events:
+            category = event.get("category", "UNKNOWN")
+            text_value = event.get("text", "")
+            key = (category, " ".join(text_value.lower().split()))
+            saved = by_key.get(key)
+            if saved is None:
+                saved = {
+                    "category": category, "severity": event.get("severity", "INFO"),
+                    "text": text_value[:180], "first_seen": now,
+                    "last_seen": now, "scans_seen": 1,
+                }
+                if event.get("settlement"):
+                    saved["settlement"] = event["settlement"]
+                history.append(saved)
+                by_key[key] = saved
+            else:
+                saved["last_seen"] = now
+                saved["scans_seen"] = int(saved.get("scans_seen", 0)) + 1
+                saved["severity"] = event.get("severity", saved.get("severity", "INFO"))
+        history = history[-200:]
+        with EVENT_HISTORY_FILE.open("w", encoding="utf-8") as target:
+            json.dump(history, target, ensure_ascii=False, indent=2)
+        return history
+    except Exception as exc:
+        raise OSError(f"Could not update event history: {exc}") from exc
+
+
+def format_event_history(history):
+    if not history:
+        return "EVENT HISTORY: no recognized events have been saved yet."
+    recent = sorted(history, key=lambda item: item.get("last_seen", ""), reverse=True)[:15]
+    lines = [f"EVENT HISTORY: {len(history)} unique event signals saved (showing {len(recent)} most recent)"]
+    for item in recent:
+        lines.append(
+            f'[{item.get("severity", "INFO")}] {item.get("category", "UNKNOWN")}: '
+            f'{item.get("text", "")} | last seen {item.get("last_seen", "unknown")} '
+            f'| seen in {item.get("scans_seen", 1)} scans'
+        )
+    lines.append("Historical signals may be resolved; check the live event panel before acting.")
+    return "\n".join(lines)
+
+
 def save_observation_record(hud_text, trade_text, recognized_text, resource_snapshot=None, events=None):
     """Append one compact, timestamped observation for future trend analysis."""
     record = {
@@ -330,6 +386,7 @@ class OCRWorker(QThread):
     resource_insights_ready = Signal(str)
     events_ready = Signal(str)
     decision_brief_ready = Signal(str)
+    event_history_ready = Signal(str)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -601,6 +658,10 @@ class OCRWorker(QThread):
                 event_lines = ["GAME EVENTS: " + (str(len(events)) + " detected" if events else "no known event phrases detected")]
                 event_lines.extend(f'[{item["severity"]}] {item["category"]}: {item["text"]}' for item in events[:12])
                 self.events_ready.emit("\n".join(event_lines))
+                try:
+                    self.event_history_ready.emit(format_event_history(update_event_history(events)))
+                except OSError as exc:
+                    self.error_ready.emit(str(exc))
                 self.resource_insights_ready.emit(resource_insights + "\n\n" + resource_trends)
                 self.decision_brief_ready.emit(build_decision_brief(events, parsed_snapshot, resource_trends))
                 lines = []
@@ -680,6 +741,11 @@ class GovernorWindow(QMainWindow):
         self.events_state.setMaximumHeight(120)
         self.events_state.setPlaceholderText("Recognized game notifications and event signals will appear here…")
 
+        self.event_history = QTextEdit()
+        self.event_history.setReadOnly(True)
+        self.event_history.setMaximumHeight(170)
+        self.event_history.setPlaceholderText("Persistent event history will appear here…")
+
         self.decision_brief = QTextEdit()
         self.decision_brief.setReadOnly(True)
         self.decision_brief.setMaximumHeight(130)
@@ -725,6 +791,8 @@ class GovernorWindow(QMainWindow):
         layout.addWidget(self.resource_insights)
         layout.addWidget(QLabel("Recognized game events"))
         layout.addWidget(self.events_state)
+        layout.addWidget(QLabel("Persistent event history (saved locally)"))
+        layout.addWidget(self.event_history)
         layout.addWidget(QLabel("Governor priority review (recommendations only)"))
         layout.addWidget(self.decision_brief)
         layout.addWidget(self.ocr_results)
@@ -747,6 +815,7 @@ class GovernorWindow(QMainWindow):
         self.ocr_worker.resource_insights_ready.connect(self.resource_insights.setPlainText)
         self.ocr_worker.events_ready.connect(self.events_state.setPlainText)
         self.ocr_worker.decision_brief_ready.connect(self.decision_brief.setPlainText)
+        self.ocr_worker.event_history_ready.connect(self.event_history.setPlainText)
         self.ocr_worker.status_ready.connect(self.ocr_status.setText)
         self.ocr_worker.error_ready.connect(self.on_ocr_error)
         self.ocr_worker.start()
@@ -766,6 +835,7 @@ class GovernorWindow(QMainWindow):
         self.write_log("Observation only: no game controls are active.")
         self.write_log(f"Persistent data folder: {APP_DATA_DIR}")
         self.write_log("Timestamped OCR observations are being saved locally for future trend analysis.")
+        self.write_log(f"Recognized event history is saved locally at {EVENT_HISTORY_FILE}.")
 
     def write_log(self, message):
         self.log.append(f"{time.strftime('%H:%M:%S')}  {message}")
