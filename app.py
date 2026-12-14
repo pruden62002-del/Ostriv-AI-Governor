@@ -11,6 +11,7 @@ import numpy as np
 from PIL import Image, ImageQt
 from rapidocr import RapidOCR
 from decision_engine import build_town_review, format_town_review
+from town_state import update_town_state, format_town_state
 from pynput import keyboard
 from PySide6.QtCore import Qt, QThread, Signal, QObject
 from PySide6.QtGui import QPixmap
@@ -28,6 +29,7 @@ OBSERVATION_LOG = APP_DATA_DIR / "observations.jsonl"
 LEARNING_ANSWERS_FILE = APP_DATA_DIR / "learning_answers.jsonl"
 EVENT_HISTORY_FILE = APP_DATA_DIR / "event_history.json"
 LEARNING_QUEUE_FILE = APP_DATA_DIR / "learning_queue.json"
+TOWN_STATE_FILE = APP_DATA_DIR / "town_state.json"
 KNOWLEDGE_BASE_FILE = Path(getattr(sys, "_MEIPASS", APP_DIR)) / "knowledge_base.json"
 APP_DATA_DIR.mkdir(parents=True, exist_ok=True)
 SCREENSHOT_DIR.mkdir(parents=True, exist_ok=True)
@@ -558,6 +560,7 @@ class OCRWorker(QThread):
     decision_brief_ready = Signal(str)
     event_history_ready = Signal(str)
     learning_queue_ready = Signal(str)
+    town_state_ready = Signal(str)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -827,6 +830,13 @@ class OCRWorker(QThread):
                 resource_trends = analyze_resource_trends(parsed_snapshot, hud_text)
                 events = recognize_game_events(result)
                 try:
+                    town_state = update_town_state(
+                        TOWN_STATE_FILE, hud_text, trade_text, parsed_snapshot, events
+                    )
+                    self.town_state_ready.emit(format_town_state(town_state))
+                except OSError as exc:
+                    self.error_ready.emit(f"Town state could not be saved: {exc}")
+                try:
                     self.learning_queue_ready.emit(format_learning_queue(update_learning_queue(result)))
                 except OSError as exc:
                     self.error_ready.emit(str(exc))
@@ -924,6 +934,11 @@ class GovernorWindow(QMainWindow):
         except ValueError as exc:
             self.knowledge_state.setPlainText(str(exc))
 
+        self.town_state = QTextEdit()
+        self.town_state.setReadOnly(True)
+        self.town_state.setMaximumHeight(180)
+        self.town_state.setPlaceholderText("Persistent town snapshot will appear after the first scan…")
+
         self.learning_queue = QTextEdit()
         self.learning_queue.setReadOnly(True)
         self.learning_queue.setMaximumHeight(190)
@@ -978,6 +993,8 @@ class GovernorWindow(QMainWindow):
         layout.addWidget(self.ocr_status)
         layout.addWidget(QLabel("Recognized Ostriv game state"))
         layout.addWidget(self.game_state)
+        layout.addWidget(QLabel("Persistent town snapshot"))
+        layout.addWidget(self.town_state)
         layout.addWidget(QLabel("Recognized Ostriv trade information"))
         layout.addWidget(self.trade_state)
         layout.addWidget(QLabel("Recognized Ostriv resource table"))
@@ -1020,6 +1037,7 @@ class GovernorWindow(QMainWindow):
         self.ocr_worker.decision_brief_ready.connect(self.decision_brief.setPlainText)
         self.ocr_worker.event_history_ready.connect(self.event_history.setPlainText)
         self.ocr_worker.learning_queue_ready.connect(self.learning_queue.setPlainText)
+        self.ocr_worker.town_state_ready.connect(self.town_state.setPlainText)
         self.ocr_worker.status_ready.connect(self.ocr_status.setText)
         self.ocr_worker.error_ready.connect(self.on_ocr_error)
         self.ocr_worker.start()
