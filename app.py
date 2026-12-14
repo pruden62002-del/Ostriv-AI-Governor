@@ -267,8 +267,7 @@ def analyze_resource_trends(snapshot, hud_text=""):
         lines.append("NEW RECORDED SPOILAGE: " + ("; ".join(spoilage[:8]) if spoilage else "none detected"))
         lines.append("COUNTER DECREASES / POSSIBLE RESETS: " + ("; ".join(counter_resets[:8]) if counter_resets else "none detected"))
         lines.append("These are counter changes between observations, not per-minute rates. Aggregate rows and individual goods are separate; do not add them together.")
-        return "
-".join(lines)
+        return "\n".join(lines)
     except Exception as exc:
         return f"RESOURCE TRENDS: unable to compare observations ({exc})"
 
@@ -335,8 +334,7 @@ def build_decision_brief(events, resource_snapshot, resource_trends):
     lines.append("This is a prioritized observation summary, not an instruction to change the town.")
     structured_review = build_town_review(events, resource_snapshot)
     lines.extend(["", format_town_review(structured_review)])
-    return "
-".join(lines)
+    return "\n".join(lines)
 
 
 def update_event_history(events):
@@ -391,8 +389,7 @@ def format_event_history(history):
             f'| seen in {item.get("scans_seen", 1)} scans'
         )
     lines.append("Historical signals may be resolved; check the live event panel before acting.")
-    return "
-".join(lines)
+    return "\n".join(lines)
 
 
 def load_shared_knowledge_base():
@@ -432,8 +429,7 @@ def format_knowledge_summary(knowledge):
     ]
     if verified == 0:
         lines.append("Development seed is loaded; verified game knowledge will be added as it is confirmed.")
-    return "
-".join(lines)
+    return "\n".join(lines)
 
 
 def update_learning_queue(result):
@@ -508,8 +504,7 @@ def format_learning_queue(queue):
     for item in pending[:20]:
         lines.append(f'{item.get("text", "")} | seen {item.get("scans_seen", 1)} scans | confidence {float(item.get("confidence", 0)):.0%}')
     lines.append("Candidates are not understood game concepts. Confirm meaning before adding shared knowledge.")
-    return "
-".join(lines)
+    return "\n".join(lines)
 
 
 def save_learning_answer(question, answer):
@@ -732,8 +727,7 @@ class OCRWorker(QThread):
                  f"SPENDING: {spent}", f"SELECTED GOOD: {selected} — {quantity}",
                  "OFFERS: " + (", ".join(entry for _, entry in sorted(offers)) or "—"),
                  "DEMANDS: " + (", ".join(entry for _, entry in sorted(demands)) or "—")]
-        return "
-".join(lines)
+        return "\n".join(lines)
 
     @staticmethod
     def extract_ostriv_resources(result):
@@ -851,8 +845,7 @@ class OCRWorker(QThread):
             row = values_by_row[index]
             cells = [f"{column}={row.get(column, '—')}" for column in headers]
             lines.append(f"{name}: " + "; ".join(cells))
-        return "
-".join(lines)
+        return "\n".join(lines)
 
     def run(self):
         try:
