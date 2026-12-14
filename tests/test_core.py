@@ -197,7 +197,7 @@ class LearningNotebookTests(unittest.TestCase):
                 app.analyze_resource_trends(baseline)
                 report = app.analyze_resource_trends(changed)
             self.assertIn("COUNTER DECREASES / POSSIBLE RESETS", report)
-            self.assertIn("orchard produce exported: 1 -> 0", report)
+            self.assertIn("Orchard produce exported: 1 -> 0", report)
 
 if __name__ == "__main__":
     unittest.main()
