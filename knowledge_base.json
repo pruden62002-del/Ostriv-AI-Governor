@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "game": "Ostriv",
+  "knowledge_status": "development_seed",
+  "description": "Shared, verified Ostriv game knowledge shipped with the application. Only reviewed facts belong here; player-specific town state is stored separately.",
+  "concepts": [],
+  "ui_elements": [],
+  "mechanics": [],
+  "unresolved_questions": []
+}
