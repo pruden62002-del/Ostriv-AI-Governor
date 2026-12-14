@@ -40,7 +40,7 @@ TOWN_STATE_FILE = APP_DATA_DIR / "town_state.json"
 CONSTRUCTION_QUEUE_FILE = APP_DATA_DIR / "construction_queue.json"
 CURSOR_CALIBRATION_FILE = APP_DATA_DIR / "cursor_calibration.json"
 TOOLTIP_OBSERVATIONS_FILE = APP_DATA_DIR / "tooltip_observations.jsonl"
-KNOWLEDGE_MATCH_AUDIT_FILE = APP_DATA_DIR / "knowledge_match_audit.jsonl"
+KNOWLEDGE_MATCH_AUDIT_FILE = APP_DATA_DIR / "knowledge_match_audit.jsonl"\nOCR_STABILITY_FILE = APP_DATA_DIR / "ocr_stability_history.json"
 KNOWLEDGE_BASE_FILE = Path(getattr(sys, "_MEIPASS", APP_DIR)) / "knowledge_base.json"
 APP_DATA_DIR.mkdir(parents=True, exist_ok=True)
 SCREENSHOT_DIR.mkdir(parents=True, exist_ok=True)
@@ -124,7 +124,7 @@ DIAGNOSTIC_FILES = (
     "town_state.json", "resource_trends.json", "event_history.json",
     "construction_queue.json", "cursor_calibration.json",
     "learning_queue.json", "learning_answers.jsonl", "observations.jsonl",
-    "tooltip_observations.jsonl", "knowledge_match_audit.jsonl",
+    "tooltip_observations.jsonl", "knowledge_match_audit.jsonl",\n    "ocr_stability_history.json",
 )
 
 
@@ -612,7 +612,7 @@ class OCRWorker(QThread):
         self._frame_lock = threading.Lock()
         self._analyze_now = threading.Event()
         self._manual_tooltip_scan = threading.Event()
-        self.stability_tracker = OCRStabilityTracker(window_size=5, stable_min_scans=3)
+        self.stability_tracker = OCRStabilityTracker(\n            window_size=5, stable_min_scans=3, history_path=OCR_STABILITY_FILE\n        )
 
     def set_frame(self, frame):
         with self._frame_lock:
