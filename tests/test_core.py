@@ -35,6 +35,28 @@ class ResourceParserTests(unittest.TestCase):
         self.assertNotIn("Stone: 0 stored", report)
 
 
+class ResourceTrendTests(unittest.TestCase):
+
+    def test_resource_trends_compare_all_cumulative_counters_without_claiming_rates(self):
+        with tempfile.TemporaryDirectory() as folder:
+            trend_path = Path(folder) / "resource_trends.json"
+            first = [{"resource": "Brick", "values": {
+                "Stored": 6540, "Produced": 4000, "Imported": None, "Bought": None,
+                "Spent": None, "Exported": None, "Sold": None, "Perished": None,
+            }}]
+            second = [{"resource": "Brick", "values": {
+                "Stored": 5420, "Produced": 4000, "Imported": None, "Bought": None,
+                "Spent": 100, "Exported": None, "Sold": None, "Perished": None,
+            }}]
+            with patch.object(app, "RESOURCE_TREND_FILE", trend_path):
+                baseline = app.analyze_resource_trends(first)
+                report = app.analyze_resource_trends(second)
+            self.assertIn("baseline saved", baseline)
+            self.assertIn("Brick: -1,120 stored", report)
+            self.assertIn("Brick spent: +100", report)
+            self.assertIn("not per-minute rates", report)
+
+
 class EventRecognitionTests(unittest.TestCase):
     def test_known_events_and_messenger_settlement(self):
         events = app.recognize_game_events(OCRResult([
