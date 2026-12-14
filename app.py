@@ -116,8 +116,7 @@ def analyze_resource_snapshot(snapshot):
         lines.append("No visible resource has both zero stored and recorded spending.")
 
     lines.append("These are screening signals, not automatic build/trade decisions. Missing cells remain unknown; stock thresholds and production trends need more observations.")
-    return "
-".join(lines)
+    return "\n".join(lines)
 
 
 RESOURCE_TREND_FILE = APP_DATA_DIR / "resource_trends.json"
