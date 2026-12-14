@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from town_state import format_town_state, parse_hud_fields, update_town_state
+from town_state import _freshness, format_town_state, parse_hud_fields, update_town_state
 
 
 class TownStateTests(unittest.TestCase):
@@ -78,6 +78,29 @@ class TownStateTests(unittest.TestCase):
             update_town_state(path, hud, observed_at="t1")
             state = update_town_state(path, hud, observed_at="t2")
             self.assertEqual(state["changes"], [])
+
+    def test_freshness_labels_are_age_aware_and_non_destructive(self):
+        from datetime import datetime
+        now = datetime.fromisoformat("2026-12-14T14:00:00-08:00")
+        self.assertEqual(_freshness("2026-12-14T13:59:00-08:00", now), "FRESH, 1m ago")
+        self.assertEqual(_freshness("2026-12-14T13:45:00-08:00", now), "AGING, 15m ago")
+        self.assertEqual(_freshness("2026-12-14T12:00:00-08:00", now), "STALE, 2h 0m ago")
+        self.assertEqual(_freshness(None, now), "NEVER OBSERVED")
+
+    def test_formatter_shows_field_and_resource_freshness(self):
+        from datetime import datetime
+        state = {
+            "fields": {"population": {"value": 322, "observed_at": "2026-12-14T13:59:00-08:00"}},
+            "resources": {"resource_count": 4, "observed_at": "2026-12-14T13:45:00-08:00"},
+            "events": {"items": [], "observed_at": None},
+            "trade": {"summary": "Not detected", "observed_at": None},
+            "last_scan_at": "2026-12-14T13:59:00-08:00",
+            "changes": [],
+        }
+        report = format_town_state(state, now=datetime.fromisoformat("2026-12-14T14:00:00-08:00"))
+        self.assertIn("Population: 322 [FRESH, 1m ago]", report)
+        self.assertIn("Resource rows: 4 [AGING, 15m ago]", report)
+        self.assertIn("Current detected events: 0 [NEVER OBSERVED]", report)
 
     def test_empty_values_are_not_reported_as_zero(self):
         state = {"fields": {}, "resources": {}, "events": {}, "trade": {}}

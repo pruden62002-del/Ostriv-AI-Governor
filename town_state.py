@@ -8,7 +8,7 @@ import json
 import os
 import re
 import tempfile
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 
@@ -126,11 +126,37 @@ def update_town_state(path, hud_text="", trade_text="", resource_snapshot=None,
     return state
 
 
-def format_town_state(state):
+def _freshness(observed_at, now=None):
+    """Return a human-readable age label without changing stored evidence."""
+    if not observed_at:
+        return "NEVER OBSERVED"
+    try:
+        observed = datetime.fromisoformat(str(observed_at))
+        current = now or datetime.now().astimezone()
+        if observed.tzinfo is None:
+            observed = observed.replace(tzinfo=timezone.utc)
+        if current.tzinfo is None:
+            current = current.replace(tzinfo=timezone.utc)
+        seconds = max(0, int((current - observed).total_seconds()))
+    except (TypeError, ValueError, OverflowError):
+        return "AGE UNKNOWN"
+    if seconds < 60:
+        age = f"{seconds}s"
+    elif seconds < 3600:
+        age = f"{seconds // 60}m"
+    else:
+        age = f"{seconds // 3600}h {(seconds % 3600) // 60}m"
+    status = "FRESH" if seconds <= 300 else "AGING" if seconds <= 1800 else "STALE"
+    return f"{status}, {age} ago"
+
+
+def format_town_state(state, now=None):
     fields = state.get("fields", {})
     def show(name):
         item = fields.get(name)
-        return str(item.get("value")) if item and item.get("value") is not None else "Unknown"
+        if not item or item.get("value") is None:
+            return "Unknown (NEVER OBSERVED)"
+        return f"{item.get('value')} [{_freshness(item.get('observed_at'), now)}]"
     resources = state.get("resources", {})
     events = state.get("events", {})
     trade = state.get("trade", {})
@@ -141,11 +167,13 @@ def format_town_state(state):
         f"Population: {show('population')}",
         f"Treasury: {show('treasury')}",
         f"Resource rows: {resources.get('resource_count', 0)} "
-        f"(last observed: {resources.get('observed_at') or 'never'})",
-        f"Trade: {trade.get('summary', 'Not observed')}",
+        f"[{_freshness(resources.get('observed_at'), now)}]",
+        f"Trade: {trade.get('summary', 'Not observed')} "
+        f"[{_freshness(trade.get('observed_at'), now)}]",
         f"Current detected events: {len(events.get('items', []))} "
-        f"(last observed: {events.get('observed_at') or 'never'})",
-        f"Last scan: {state.get('last_scan_at') or 'never'}",
+        f"[{_freshness(events.get('observed_at'), now)}]",
+        f"Last scan: {state.get('last_scan_at') or 'never'} "
+        f"[{_freshness(state.get('last_scan_at'), now)}]",
     ]
     if changes:
         lines.append("RECENT HUD CHANGES:")
