@@ -15,6 +15,8 @@ This version captures the primary monitor and performs **offline OCR (text recog
 - Screenshots and timestamped OCR observations are saved outside the install folder under `%LOCALAPPDATA%\\OstrivAIGovernor`, so replacing the downloaded app does not erase this data.
 - Observation history is stored as local JSON Lines (`observations.jsonl`) and automatically rolls over to one backup file after reaching 10 MB. It records the recognized HUD, trade-panel summary, and OCR text for later trend analysis.
 - Recognized event signals are also saved in `event_history.json`, with first/last-seen timestamps and the number of OCR scans that detected each signal. The dashboard shows the 15 most recently seen event records; historical detections may already be resolved, so check the live event panel before acting.
+- A learning review queue saves repeated, high-confidence OCR text that may represent unfamiliar interface elements. Each candidate includes its approximate screen position, confidence, and observation count. Candidates are explicitly marked **unverified**; the app does not invent meanings or automatically promote guesses into shared knowledge.
+- A versioned `knowledge_base.json` is included in the Windows package as the shared game-knowledge foundation. It is deliberately seeded with an empty verified-concepts collection until Ostriv mechanics have been confirmed during development. Player-specific observations remain in `%LOCALAPPDATA%` and are not silently shipped to other users.
 - Pause/Resume observation and F8 pause are available.
 - The first game-specific HUD parser displays the in-game month/year, population, and treasury. It uses approximate screen coordinates observed at 1920×1080 and should be validated against additional saves and screen layouts.
 - An initial trade-screen parser recognizes the observed import/export layout, trading partner, travel/visit timing, spending and quantity limits, and goods listed under Offers and Demands. It is calibrated to the user's observed 1920×1080 layout and must be validated in-game.
@@ -28,6 +30,10 @@ OCR is an initial recognition layer, not a guarantee that every number or label 
 ## Running
 
 Extract the entire Windows build folder and run `OstrivAIGovernor.exe`. Keep the accompanying `_internal` folder beside the executable.
+
+## Learning-first development direction
+
+During development, unfamiliar Ostriv interface text is collected for review. Verified discoveries can then be added to the shared, versioned knowledge base and shipped in later releases. The local review queue is development evidence, not a finished self-training AI: OCR text alone cannot establish what a button, icon, or mechanic means.
 
 ## Next development stages
 
