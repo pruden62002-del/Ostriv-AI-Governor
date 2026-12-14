@@ -67,7 +67,7 @@ The persistent snapshot separates recognized workforce-related warnings (worker 
 
 ## Diagnostic export
 
-Use **Export diagnostics…** to create a ZIP containing available town-state, resource-trend, event-history, learning-queue, learning-notebook, and OCR observation files. Screenshots, game saves, executables, and configuration secrets are excluded. OCR observations and town snapshots may still contain in-game settlement information; review the ZIP before sharing it. Export is local and does not upload anything.
+Use **Export diagnostics…** to create a ZIP containing available town-state, resource-trend, event-history, construction-queue, cursor-calibration, learning-queue, learning-notebook, and OCR observation files. Screenshots, game saves, executables, and configuration secrets are excluded. OCR observations and town snapshots may still contain in-game settlement information; review the ZIP before sharing it. Export is local and does not upload anything.
 
 
 ### Construction queue observation model
