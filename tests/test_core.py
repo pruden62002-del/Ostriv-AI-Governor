@@ -54,6 +54,31 @@ class EventRecognitionTests(unittest.TestCase):
         self.assertEqual(len(events), 1)
 
 
+class SharedKnowledgeTests(unittest.TestCase):
+    def test_versioned_shared_knowledge_loads_and_counts_verified_entries(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "knowledge_base.json"
+            path.write_text(json.dumps({
+                "schema_version": 1, "game": "Ostriv",
+                "concepts": [{"id": "concept-1"}],
+                "ui_elements": [], "mechanics": [],
+                "unresolved_questions": [],
+            }), encoding="utf-8")
+            with patch.object(app, "KNOWLEDGE_BASE_FILE", path):
+                knowledge = app.load_shared_knowledge_base()
+            summary = app.format_knowledge_summary(knowledge)
+            self.assertIn("Verified entries: 1", summary)
+            self.assertIn("Concepts: 1", summary)
+
+    def test_invalid_game_bundle_is_rejected(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "knowledge_base.json"
+            path.write_text(json.dumps({"schema_version": 1, "game": "Other"}), encoding="utf-8")
+            with patch.object(app, "KNOWLEDGE_BASE_FILE", path):
+                with self.assertRaises(ValueError):
+                    app.load_shared_knowledge_base()
+
+
 class LearningQueueTests(unittest.TestCase):
     def test_repeated_high_confidence_text_is_queued_without_claiming_meaning(self):
         class PositionedOCRResult:
