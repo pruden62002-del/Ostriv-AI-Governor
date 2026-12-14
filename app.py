@@ -3,6 +3,7 @@ import os
 import json
 import time
 import threading
+import zipfile
 from datetime import datetime
 from pathlib import Path
 
@@ -108,6 +109,34 @@ def analyze_resource_snapshot(snapshot):
 
 
 RESOURCE_TREND_FILE = APP_DATA_DIR / "resource_trends.json"
+
+DIAGNOSTIC_FILES = (
+    "town_state.json", "resource_trends.json", "event_history.json",
+    "learning_queue.json", "learning_answers.jsonl", "observations.jsonl",
+)
+
+
+def create_diagnostic_bundle(source_dir, destination):
+    """Export selected text/JSON diagnostics; never include screenshots or executables."""
+    source_dir = Path(source_dir)
+    destination = Path(destination)
+    included = []
+    with zipfile.ZipFile(destination, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        for filename in DIAGNOSTIC_FILES:
+            candidate = source_dir / filename
+            if candidate.is_file():
+                archive.write(candidate, arcname=f"diagnostics/{filename}")
+                included.append(filename)
+        manifest = {
+            "app": "Ostriv AI Governor",
+            "created_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+            "included_files": included,
+            "excluded": ["screenshots", "game saves", "executables", "configuration secrets"],
+            "privacy_note": "OCR logs and town snapshots may contain in-game text and settlement information. Review before sharing.",
+        }
+        archive.writestr("diagnostics/manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2))
+    return included
+
 
 
 def analyze_resource_trends(snapshot, hud_text=""):
@@ -978,12 +1007,15 @@ class GovernorWindow(QMainWindow):
         self.analyze_button.clicked.connect(self.analyze_now)
         self.save_button = QPushButton("Save full-resolution screenshot…")
         self.save_button.clicked.connect(self.save_frame)
+        self.export_button = QPushButton("Export diagnostics…")
+        self.export_button.clicked.connect(self.export_diagnostics)
 
         buttons = QHBoxLayout()
         buttons.addWidget(self.pause_button)
         buttons.addWidget(self.freeze_button)
         buttons.addWidget(self.analyze_button)
         buttons.addWidget(self.save_button)
+        buttons.addWidget(self.export_button)
 
         layout = QVBoxLayout()
         layout.addWidget(self.status)
@@ -1144,6 +1176,27 @@ class GovernorWindow(QMainWindow):
         if path:
             self.latest_frame.save(path)
             self.write_log(f"Saved full-resolution screenshot: {path}")
+
+    def export_diagnostics(self):
+        suggested = str(Path.home() / f"OstrivAIGovernor-diagnostics-{time.strftime('%Y%m%d_%H%M%S')}.zip")
+        path, _ = QFileDialog.getSaveFileName(
+            self, "Export diagnostic bundle", suggested, "ZIP archive (*.zip)"
+        )
+        if not path:
+            return
+        if not path.lower().endswith(".zip"):
+            path += ".zip"
+        try:
+            included = create_diagnostic_bundle(APP_DATA_DIR, path)
+            QMessageBox.information(
+                self, "Diagnostics exported",
+                f"Created diagnostic bundle with {len(included)} data files.\n\n"
+                "It excludes screenshots and game saves. OCR logs and town snapshots "
+                "may contain in-game settlement information; review the ZIP before sharing."
+            )
+            self.write_log(f"Exported diagnostic bundle: {path}")
+        except (OSError, zipfile.BadZipFile) as exc:
+            QMessageBox.warning(self, "Export failed", f"Could not create diagnostic bundle: {exc}")
 
     def closeEvent(self, event):
         try:

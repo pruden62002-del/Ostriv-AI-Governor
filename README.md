@@ -63,3 +63,8 @@ The persistent town snapshot labels each observation as fresh (up to 5 minutes),
 ### Workforce and construction signal tracking
 
 The persistent snapshot separates recognized workforce-related warnings (worker shortage, illness, death, and delivery-cart shortage) from explicit construction-completion messages. It stores only phrases detected in the current OCR scan and timestamps that scan. An empty signal list does not mean the workforce is healthy or the construction queue is empty. The app still does not read active/paused queue rows reliably, and it does not automatically resume paused projects.
+
+
+## Diagnostic export
+
+Use **Export diagnostics…** to create a ZIP containing available town-state, resource-trend, event-history, learning-queue, learning-notebook, and OCR observation files. Screenshots, game saves, executables, and configuration secrets are excluded. OCR observations and town snapshots may still contain in-game settlement information; review the ZIP before sharing it. Export is local and does not upload anything.

@@ -88,6 +88,27 @@ class ResourceTrendTests(unittest.TestCase):
             self.assertIn("not per-minute rates", report)
 
 
+class DiagnosticBundleTests(unittest.TestCase):
+    def test_bundle_includes_diagnostics_but_excludes_screenshots(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder) / "data"
+            root.mkdir()
+            (root / "town_state.json").write_text('{"population": 322}', encoding="utf-8")
+            (root / "observations.jsonl").write_text('{"ocr": "October"}', encoding="utf-8")
+            (root / "screenshots").mkdir()
+            (root / "screenshots" / "private.png").write_bytes(b"not included")
+            archive_path = Path(folder) / "diagnostics.zip"
+            included = app.create_diagnostic_bundle(root, archive_path)
+            import zipfile
+            with zipfile.ZipFile(archive_path) as archive:
+                names = set(archive.namelist())
+                self.assertIn("diagnostics/town_state.json", names)
+                self.assertIn("diagnostics/observations.jsonl", names)
+                self.assertIn("diagnostics/manifest.json", names)
+                self.assertFalse(any("private.png" in name for name in names))
+            self.assertEqual(set(included), {"town_state.json", "observations.jsonl"})
+
+
 class EventRecognitionTests(unittest.TestCase):
     def test_known_events_and_messenger_settlement(self):
         events = app.recognize_game_events(OCRResult([
