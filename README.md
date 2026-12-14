@@ -73,3 +73,6 @@ Use **Export diagnostics…** to create a ZIP containing available town-state, r
 ### Construction queue observation model
 
 The app now has a conservative data model for future construction-queue recognition. It distinguishes active, paused, and unclassified rows, retains the last complete view when a later scan is empty or ambiguous, and records observation freshness and optional OCR confidence. This is groundwork only: no uncalibrated screen positions or guessed OCR phrases are used, and the live app does not yet populate this model from the game. It never resumes projects.
+
+
+The dashboard includes a construction-queue status panel. Until a calibrated queue observation is available, it explicitly reports that the queue has not been observed; it does not infer active or paused projects from general screen OCR.

@@ -13,6 +13,7 @@ from PIL import Image, ImageQt
 from rapidocr import RapidOCR
 from decision_engine import build_town_review, format_town_review
 from town_state import update_town_state, format_town_state
+from construction_queue import format_construction_queue, update_construction_queue
 from pynput import keyboard
 from PySide6.QtCore import Qt, QThread, Signal, QObject
 from PySide6.QtGui import QPixmap
@@ -31,6 +32,7 @@ LEARNING_ANSWERS_FILE = APP_DATA_DIR / "learning_answers.jsonl"
 EVENT_HISTORY_FILE = APP_DATA_DIR / "event_history.json"
 LEARNING_QUEUE_FILE = APP_DATA_DIR / "learning_queue.json"
 TOWN_STATE_FILE = APP_DATA_DIR / "town_state.json"
+CONSTRUCTION_QUEUE_FILE = APP_DATA_DIR / "construction_queue.json"
 KNOWLEDGE_BASE_FILE = Path(getattr(sys, "_MEIPASS", APP_DIR)) / "knowledge_base.json"
 APP_DATA_DIR.mkdir(parents=True, exist_ok=True)
 SCREENSHOT_DIR.mkdir(parents=True, exist_ok=True)
@@ -968,6 +970,15 @@ class GovernorWindow(QMainWindow):
         self.town_state.setMaximumHeight(180)
         self.town_state.setPlaceholderText("Persistent town snapshot will appear after the first scan…")
 
+        self.construction_queue = QTextEdit()
+        self.construction_queue.setReadOnly(True)
+        self.construction_queue.setMaximumHeight(150)
+        try:
+            queue_state = update_construction_queue(CONSTRUCTION_QUEUE_FILE, rows=None)
+            self.construction_queue.setPlainText(format_construction_queue(queue_state))
+        except (OSError, ValueError) as exc:
+            self.construction_queue.setPlainText(f"CONSTRUCTION QUEUE: unable to load saved view ({exc})")
+
         self.learning_queue = QTextEdit()
         self.learning_queue.setReadOnly(True)
         self.learning_queue.setMaximumHeight(190)
@@ -1027,6 +1038,8 @@ class GovernorWindow(QMainWindow):
         layout.addWidget(self.game_state)
         layout.addWidget(QLabel("Persistent town snapshot"))
         layout.addWidget(self.town_state)
+        layout.addWidget(QLabel("Construction queue — calibrated observation only"))
+        layout.addWidget(self.construction_queue)
         layout.addWidget(QLabel("Recognized Ostriv trade information"))
         layout.addWidget(self.trade_state)
         layout.addWidget(QLabel("Recognized Ostriv resource table"))
