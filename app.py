@@ -16,7 +16,7 @@ from town_state import update_town_state, format_town_state
 from construction_queue import format_construction_queue, update_construction_queue
 from pynput import keyboard
 from pynput.mouse import Controller as MouseController
-from cursor_calibration import load_cursor_calibration, save_cursor_calibration
+from cursor_calibration import format_cursor_calibration, load_cursor_calibration, save_cursor_calibration
 from PySide6.QtCore import Qt, QThread, Signal, QObject
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import (
