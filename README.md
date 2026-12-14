@@ -48,3 +48,8 @@ The structured review engine is implemented in `decision_engine.py` and is cover
 ## Persistent town state
 
 The app maintains a local `town_state.json` snapshot with observed game date, population, treasury, resource rows, trade-panel status, and detected events. Fields retain their last-observed timestamps. Missing OCR values remain unknown, and incomplete resource scans do not replace the last valid resource snapshot. This is observation and history only; it does not control Ostriv.
+
+
+### Town trend history
+
+The town snapshot also records scan-to-scan changes in population and treasury when both observations are available. These are raw differences between observations, not rates or causal explanations; repeated identical scans do not create change events.
