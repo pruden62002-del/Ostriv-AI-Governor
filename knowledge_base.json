@@ -1,0 +1,283 @@
+{
+  "schema_version": 1,
+  "game": "Ostriv",
+  "knowledge_status": "source_documented_seed",
+  "description": "Shared Ostriv reference knowledge. Entries cite their source and version scope. Officially documented facts are distinguished from community observations; player-specific town state is stored locally and separately.",
+  "knowledge_policy": {
+    "include_only": "Facts with an identifiable source and version context.",
+    "version_rule": "Do not assume a fact applies to every Alpha 5 build. Check the source update and compare it with the player's installed game version.",
+    "future_features": "Features described by the developer as upcoming Alpha 6 are not current Alpha 5 mechanics.",
+    "confidence_meaning": {
+      "high": "Directly stated in official developer update notes.",
+      "medium": "Supported by multiple community observations or an older guide; verify in the target build.",
+      "low": "Unconfirmed observation; do not use as a decision rule."
+    }
+  },
+  "concepts": [
+    {
+      "id": "game-overview-001",
+      "topic": "game_scope",
+      "statement": "Ostriv is an in-development city-building game set in an 18th-century town. Its design supports organic, non-grid settlement layouts.",
+      "evidence_type": "official_developer_site",
+      "confidence": "high",
+      "source_title": "Ostriv official website",
+      "source_url": "https://ostrivgame.com/home/",
+      "source_date": null,
+      "version_scope": "General game description; not a patch-specific mechanic"
+    },
+    {
+      "id": "game-overview-002",
+      "topic": "game_scope",
+      "statement": "The official site describes the Alpha as containing more than 60 buildings, seven maps, crop rotation, ploughing, dynamically changing seasons, and basic land trade.",
+      "evidence_type": "official_developer_site",
+      "confidence": "high",
+      "source_title": "Ostriv official website",
+      "source_url": "https://ostrivgame.com/home/",
+      "source_date": null,
+      "version_scope": "General Alpha description; exact content can change between updates"
+    },
+    {
+      "id": "version-alpha5-hotfix68-001",
+      "topic": "game_version",
+      "statement": "Alpha 5 patch 9 hotfix 68 fixed a gardening regression introduced by the preceding update.",
+      "evidence_type": "official_patch_notes",
+      "confidence": "high",
+      "source_title": "Ostriv official update history — Alpha 5 patch 9 hotfix 68",
+      "source_url": "https://ostrivgame.com/en/",
+      "source_date": "2026-11-28",
+      "version_scope": "Documented for Alpha 5 patch 9 hotfix 68; do not infer additional gardening mechanics from this fix note."
+    }
+  ],
+  "ui_elements": [
+    {
+      "id": "ui-warehouse-link-001",
+      "topic": "warehouse_supply_linking",
+      "element": "Link warehouse to a specific building",
+      "meaning": "A warehouse can be linked to a specific building as its supply source.",
+      "evidence_type": "official_patch_notes",
+      "confidence": "high",
+      "source_title": "Alpha 5 patch 9 hotfix 42",
+      "source_url": "https://ostrivgame.com/alpha-5-patch-9-hotfix-42/",
+      "source_date": "2025-12-06",
+      "version_scope": "Introduced/documented in Alpha 5 patch 9 hotfix 42"
+    },
+    {
+      "id": "ui-blocked-entrance-001",
+      "topic": "building_access",
+      "element": "Go to blocked button",
+      "meaning": "The button takes the player to see which entrance a building blocks.",
+      "evidence_type": "official_patch_notes",
+      "confidence": "high",
+      "source_title": "Alpha 5 patch 9 hotfix 53",
+      "source_url": "https://ostrivgame.com/alpha-5-patch-9-hotfix-53/",
+      "source_date": "2026-03-31",
+      "version_scope": "Documented in Alpha 5 patch 9 hotfix 53"
+    },
+    {
+      "id": "ui-granary-autofill-001",
+      "topic": "granary_trade_controls",
+      "element": "Auto fill in granary",
+      "meaning": "Using Auto fill automatically sets the Buy from locals checkbox.",
+      "evidence_type": "official_patch_notes",
+      "confidence": "high",
+      "source_title": "Alpha 5 patch 9 hotfix 66",
+      "source_url": "https://ostrivgame.com/alpha-5-patch-9-hotfix-66/",
+      "source_date": "2026-11-17",
+      "version_scope": "Documented in Alpha 5 patch 9 hotfix 66"
+    },
+    {
+      "id": "ui-smoke-pollution-001",
+      "topic": "pollution_indicators",
+      "element": "Smoke pollution icons when hovering houses",
+      "meaning": "Smoke pollution indicators can also appear when hovering houses.",
+      "evidence_type": "official_patch_notes",
+      "confidence": "high",
+      "source_title": "Alpha 5 patch 9 hotfix 66",
+      "source_url": "https://ostrivgame.com/alpha-5-patch-9-hotfix-66/",
+      "source_date": "2026-11-17",
+      "version_scope": "Documented in Alpha 5 patch 9 hotfix 66"
+    },
+    {
+      "id": "ui-construction-builder-status-001",
+      "topic": "construction_status",
+      "element": "Builder status in construction properties",
+      "meaning": "When a constructed building is selected, builder statuses clarify which building the builders are working on; the properties can highlight builders working on that specific building.",
+      "evidence_type": "official_patch_notes",
+      "confidence": "high",
+      "source_title": "Alpha 5 patch 9 hotfix 51",
+      "source_url": "https://ostrivgame.com/alpha-5-patch-9-hotfix-51/",
+      "source_date": "2026-03-10",
+      "version_scope": "Documented in Alpha 5 patch 9 hotfix 51"
+    }
+  ],
+  "mechanics": [
+    {
+      "id": "farm-sowing-window-001",
+      "topic": "farming_calendar",
+      "statement": "Each crop has a specific sowing window. Sowing earlier within the window results in an earlier harvest.",
+      "evidence_type": "official_patch_notes",
+      "confidence": "high",
+      "source_title": "Alpha 5 patch 9 hotfix 42",
+      "source_url": "https://ostrivgame.com/alpha-5-patch-9-hotfix-42/",
+      "source_date": "2025-12-06",
+      "version_scope": "Alpha 5 patch 9 hotfix 42 and later builds unless superseded"
+    },
+    {
+      "id": "farm-growth-duration-001",
+      "topic": "farming_calendar",
+      "statement": "Crop growth and ripening take crop-specific amounts of time.",
+      "evidence_type": "official_patch_notes",
+      "confidence": "high",
+      "source_title": "Alpha 5 patch 9 hotfix 42",
+      "source_url": "https://ostrivgame.com/alpha-5-patch-9-hotfix-42/",
+      "source_date": "2025-12-06",
+      "version_scope": "Alpha 5 patch 9 hotfix 42 and later builds unless superseded"
+    },
+    {
+      "id": "farm-yield-nutrients-001",
+      "topic": "soil_and_yield",
+      "statement": "Harvest amount depends on soil nutrients, not on the time of sowing.",
+      "evidence_type": "official_patch_notes",
+      "confidence": "high",
+      "source_title": "Alpha 5 patch 9 hotfix 42",
+      "source_url": "https://ostrivgame.com/alpha-5-patch-9-hotfix-42/",
+      "source_date": "2025-12-06",
+      "version_scope": "Alpha 5 patch 9 hotfix 42 and later builds unless superseded"
+    },
+    {
+      "id": "farm-winter-crops-001",
+      "topic": "winter_crops",
+      "statement": "Winter varieties of wheat and barley were added. They are sown in autumn and have a slightly bigger yield than their regular varieties.",
+      "evidence_type": "official_patch_notes",
+      "confidence": "high",
+      "source_title": "Alpha 5 patch 9 hotfix 42",
+      "source_url": "https://ostrivgame.com/alpha-5-patch-9-hotfix-42/",
+      "source_date": "2025-12-06",
+      "version_scope": "Alpha 5 patch 9 hotfix 42 and later builds unless superseded"
+    },
+    {
+      "id": "farm-late-sowing-001",
+      "topic": "farming_calendar",
+      "statement": "If a field is not sown in time, it grows as partially sown.",
+      "evidence_type": "official_patch_notes",
+      "confidence": "high",
+      "source_title": "Alpha 5 patch 9 hotfix 42",
+      "source_url": "https://ostrivgame.com/alpha-5-patch-9-hotfix-42/",
+      "source_date": "2025-12-06",
+      "version_scope": "Alpha 5 patch 9 hotfix 42 and later builds unless superseded"
+    },
+    {
+      "id": "warehouse-exclusive-link-001",
+      "topic": "warehouse_supply_linking",
+      "statement": "When a warehouse is linked to one specific building, it is removed from the supply sources of other buildings. The game also notifies the player if other buildings were using that warehouse as a supply source.",
+      "evidence_type": "official_patch_notes",
+      "confidence": "high",
+      "source_title": "Alpha 5 patch 9 hotfix 44",
+      "source_url": "https://ostrivgame.com/alpha-5-patch-9-hotfix-44/",
+      "source_date": "2026-02-10",
+      "version_scope": "Documented in Alpha 5 patch 9 hotfix 44"
+    },
+    {
+      "id": "farm-storage-capacity-001",
+      "topic": "farm_storage",
+      "statement": "Farm storage capacity was increased from 10,000 to 15,000.",
+      "evidence_type": "official_patch_notes",
+      "confidence": "high",
+      "source_title": "Alpha 5 patch 9 hotfix 53",
+      "source_url": "https://ostrivgame.com/alpha-5-patch-9-hotfix-53/",
+      "source_date": "2026-03-31",
+      "version_scope": "Applies from Alpha 5 patch 9 hotfix 53 unless superseded"
+    },
+    {
+      "id": "livestock-pasture-water-001",
+      "topic": "livestock_water",
+      "statement": "Livestock water need while on pasture was reduced to 60%, from 80%.",
+      "evidence_type": "official_patch_notes",
+      "confidence": "high",
+      "source_title": "Alpha 5 patch 9 hotfix 44",
+      "source_url": "https://ostrivgame.com/alpha-5-patch-9-hotfix-44/",
+      "source_date": "2026-02-10",
+      "version_scope": "Documented in Alpha 5 patch 9 hotfix 44"
+    },
+    {
+      "id": "salary-breakdown-001",
+      "topic": "labor_costs",
+      "statement": "The salary statistics include separate values for workers, managers, and laborers, in addition to total salaries.",
+      "evidence_type": "official_patch_notes",
+      "confidence": "high",
+      "source_title": "Alpha 5 patch 9 hotfix 53",
+      "source_url": "https://ostrivgame.com/alpha-5-patch-9-hotfix-53/",
+      "source_date": "2026-03-31",
+      "version_scope": "Documented in Alpha 5 patch 9 hotfix 53"
+    },
+    {
+      "id": "trade-offers-scroll-001",
+      "topic": "trade_interface",
+      "statement": "The trade offers list was changed so it no longer scrolls back to the top whenever it updates.",
+      "evidence_type": "official_patch_notes",
+      "confidence": "high",
+      "source_title": "Alpha 5 patch 9 hotfix 66",
+      "source_url": "https://ostrivgame.com/alpha-5-patch-9-hotfix-66/",
+      "source_date": "2026-11-17",
+      "version_scope": "Documented in Alpha 5 patch 9 hotfix 66"
+    },
+    {
+      "id": "stats-graph-range-001",
+      "topic": "statistics_interface",
+      "statement": "The statistics graph has an option to set its displayed range, and that range setting is saved between sessions.",
+      "evidence_type": "official_patch_notes",
+      "confidence": "high",
+      "source_title": "Alpha 5 patch 9 hotfix 66",
+      "source_url": "https://ostrivgame.com/alpha-5-patch-9-hotfix-66/",
+      "source_date": "2026-11-17",
+      "version_scope": "Documented in Alpha 5 patch 9 hotfix 66"
+    },
+    {
+      "id": "construction-queue-paused-001",
+      "topic": "construction_queue",
+      "statement": "A construction project marked paused in the queue does not begin automatically when the currently active construction finishes. The player must resume the queued project.",
+      "evidence_type": "player_confirmed_in_game_observation",
+      "confidence": "high",
+      "source_title": "Player-provided construction queue screenshot and explanation",
+      "source_url": null,
+      "source_date": "2026-12-14",
+      "version_scope": "Confirmed by player in Alpha 5 patch 9 version 0.5.9.68; recheck after major game updates"
+    },
+    {
+      "id": "resource-category-totals-001",
+      "topic": "resource_statistics",
+      "statement": "The Resources statistics window includes category totals as well as individual resource rows. Category totals and their component rows must not be added together when calculating town-wide totals.",
+      "evidence_type": "official_patch_notes",
+      "confidence": "high",
+      "source_title": "Alpha 5 patch 9 hotfix 47",
+      "source_url": "https://ostrivgame.com/alpha-5-patch-9-hotfix-47/",
+      "source_date": "2026-02-24",
+      "version_scope": "Documented in Alpha 5 patch 9 hotfix 47"
+    },
+    {
+      "id": "resource-missing-supply-warning-001",
+      "topic": "supply_sources",
+      "statement": "The game can notify the player when a resource is unavailable at a building's specified supply source but is available elsewhere.",
+      "evidence_type": "official_patch_notes",
+      "confidence": "high",
+      "source_title": "Alpha 5 patch 9 hotfix 6",
+      "source_url": "https://ostrivgame.com/alpha-5-patch-9-hotfix-6/",
+      "source_date": "2024-12-13",
+      "version_scope": "Documented in Alpha 5 patch 9 hotfix 6; verify current notification wording"
+    }
+  ],
+  "unresolved_questions": [
+    {
+      "id": "verify-player-build-001",
+      "question": "Which exact Alpha 5 patch/hotfix is installed in the player's current game?",
+      "reason": "The knowledge base must avoid applying mechanics or UI changes that postdate the installed build.",
+      "status": "needs_player_confirmation"
+    },
+    {
+      "id": "verify-crop-data-001",
+      "question": "What are the exact sowing windows, growth durations, ripening durations, and nutrient demands for every crop in the installed build?",
+      "reason": "The official update confirms that these values are crop-specific but does not provide the complete numeric table in the cited notes.",
+      "status": "needs_in_game_data"
+    }
+  ]
+}
