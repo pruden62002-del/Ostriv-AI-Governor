@@ -85,6 +85,18 @@
       "source_url": "https://ostrivgame.com/alpha-5-patch-9-hotfix-66/",
       "source_date": "2026-11-17",
       "version_scope": "Documented in Alpha 5 patch 9 hotfix 66"
+    },
+    {
+      "id": "ui-construction-builder-status-001",
+      "topic": "construction_status",
+      "element": "Builder status in construction properties",
+      "meaning": "When a constructed building is selected, builder statuses clarify which building the builders are working on; the properties can highlight builders working on that specific building.",
+      "evidence_type": "official_patch_notes",
+      "confidence": "high",
+      "source_title": "Alpha 5 patch 9 hotfix 51",
+      "source_url": "https://ostrivgame.com/alpha-5-patch-9-hotfix-51/",
+      "source_date": "2026-03-10",
+      "version_scope": "Documented in Alpha 5 patch 9 hotfix 51"
     }
   ],
   "mechanics": [
@@ -208,6 +220,39 @@
       "source_url": "https://ostrivgame.com/alpha-5-patch-9-hotfix-66/",
       "source_date": "2026-11-17",
       "version_scope": "Documented in Alpha 5 patch 9 hotfix 66"
+    },
+    {
+      "id": "construction-queue-paused-001",
+      "topic": "construction_queue",
+      "statement": "A construction project marked paused in the queue does not begin automatically when the currently active construction finishes. The player must resume the queued project.",
+      "evidence_type": "player_confirmed_in_game_observation",
+      "confidence": "high",
+      "source_title": "Player-provided construction queue screenshot and explanation",
+      "source_url": null,
+      "source_date": "2026-12-14",
+      "version_scope": "Confirmed by player in Alpha 5 patch 9 version 0.5.9.68; recheck after major game updates"
+    },
+    {
+      "id": "resource-category-totals-001",
+      "topic": "resource_statistics",
+      "statement": "The Resources statistics window includes category totals as well as individual resource rows. Category totals and their component rows must not be added together when calculating town-wide totals.",
+      "evidence_type": "official_patch_notes",
+      "confidence": "high",
+      "source_title": "Alpha 5 patch 9 hotfix 47",
+      "source_url": "https://ostrivgame.com/alpha-5-patch-9-hotfix-47/",
+      "source_date": "2026-02-24",
+      "version_scope": "Documented in Alpha 5 patch 9 hotfix 47"
+    },
+    {
+      "id": "resource-missing-supply-warning-001",
+      "topic": "supply_sources",
+      "statement": "The game can notify the player when a resource is unavailable at a building's specified supply source but is available elsewhere.",
+      "evidence_type": "official_patch_notes",
+      "confidence": "high",
+      "source_title": "Alpha 5 patch 9 hotfix 6",
+      "source_url": "https://ostrivgame.com/alpha-5-patch-9-hotfix-6/",
+      "source_date": "2024-12-13",
+      "version_scope": "Documented in Alpha 5 patch 9 hotfix 6; verify current notification wording"
     }
   ],
   "unresolved_questions": [
