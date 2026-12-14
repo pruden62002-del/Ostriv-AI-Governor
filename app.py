@@ -157,7 +157,7 @@ def analyze_resource_trends(snapshot, hud_text=""):
             return ("RESOURCE TRENDS: baseline saved. Keep the Resources table open; "
                     "the Governor needs another observation to calculate changes.")
 
-        increases, decreases, counter_changes, spoilage = [], [], [], []
+        increases, decreases, counter_changes, spoilage, counter_resets = [], [], [], [], []
         counter_columns = ("Produced", "Imported", "Bought", "Spent", "Exported", "Sold", "Perished")
         for name, values in current.items():
             old = previous.get(name, {})
@@ -177,6 +177,8 @@ def analyze_resource_trends(snapshot, hud_text=""):
                         counter_changes.append(f"{name} {column.lower()}: +{delta:,}")
                         if column == "Perished":
                             spoilage.append(f"{name}: +{delta:,} perished")
+                    elif delta < 0:
+                        counter_resets.append(f"{name} {column.lower()}: {old_value:,} -> {now_value:,} (possible reset or OCR mismatch)")
 
         if current != previous or game_date != previous_date:
             with RESOURCE_TREND_FILE.open("w", encoding="utf-8") as target:
@@ -187,6 +189,7 @@ def analyze_resource_trends(snapshot, hud_text=""):
         lines.append("STOCK DECREASES: " + ("; ".join(decreases[:8]) if decreases else "none detected"))
         lines.append("COUNTER INCREASES: " + ("; ".join(counter_changes[:12]) if counter_changes else "none detected"))
         lines.append("NEW RECORDED SPOILAGE: " + ("; ".join(spoilage[:8]) if spoilage else "none detected"))
+        lines.append("COUNTER DECREASES / POSSIBLE RESETS: " + ("; ".join(counter_resets[:8]) if counter_resets else "none detected"))
         lines.append("These are counter changes between observations, not per-minute rates. Aggregate rows and individual goods are separate; do not add them together.")
         return "\n".join(lines)
     except Exception as exc:
