@@ -18,6 +18,7 @@ from pynput import keyboard
 from pynput.mouse import Controller as MouseController
 from cursor_calibration import format_cursor_calibration, load_cursor_calibration, save_cursor_calibration
 from tooltip_observations import extract_near_cursor, append_tooltip_observation, format_tooltip_observation
+from knowledge_matcher import load_knowledge_base, match_observed_tokens, format_knowledge_matches
 from PySide6.QtCore import Qt, QThread, Signal, QObject
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import (
@@ -871,7 +872,14 @@ class OCRWorker(QThread):
                         if calibration:
                             nearby = extract_near_cursor(result, calibration, frame.size, image.size)
                             record = append_tooltip_observation(TOOLTIP_OBSERVATIONS_FILE, calibration, nearby)
-                            self.tooltip_observation_ready.emit(format_tooltip_observation(record))
+                            display = format_tooltip_observation(record)
+                            try:
+                                knowledge = load_knowledge_base(KNOWLEDGE_BASE_FILE)
+                                candidates = match_observed_tokens(nearby, knowledge)
+                                display += "\\n\\n" + format_knowledge_matches(candidates)
+                            except (OSError, ValueError, json.JSONDecodeError) as knowledge_error:
+                                display += f"\\n\\nKNOWLEDGE REFERENCES: unavailable ({knowledge_error})"
+                            self.tooltip_observation_ready.emit(display)
                         else:
                             self.tooltip_observation_ready.emit("TOOLTIP AREA: no calibration saved. Hover over a target and press F9 first.")
                     except (OSError, ValueError) as exc:

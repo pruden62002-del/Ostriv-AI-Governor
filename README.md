@@ -91,3 +91,8 @@ After hovering over a calibrated game element long enough for its tooltip to app
 ### Tooltip-area OCR observations
 
 After saving a cursor position with F9, press F10 to OCR the latest captured frame and retain readable tokens within a 520×340-pixel neighborhood around that screen position. Coordinates are mapped from the downscaled OCR image back to the original display. Results are saved locally in `tooltip_observations.jsonl` and shown as **unverified nearby OCR**. Proximity does not prove that text belongs to a tooltip; no mechanic is inferred or promoted to shared knowledge. No mouse movement or click occurs.
+
+
+### Verified knowledge reference suggestions
+
+Manual tooltip-area scans are compared against the shipped knowledge base using direct normalized label overlap only. Matching entries are displayed with their source, evidence type, confidence, and version scope. These are candidate references, not proof that the nearby OCR came from that UI element; proximity and text overlap never create or promote a new game mechanic.
