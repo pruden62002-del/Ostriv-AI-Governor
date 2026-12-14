@@ -121,7 +121,8 @@ RESOURCE_TREND_FILE = APP_DATA_DIR / "resource_trends.json"
 
 DIAGNOSTIC_FILES = (
     "town_state.json", "resource_trends.json", "event_history.json",
-    "learning_queue.json", "learning_answers.jsonl", "observations.jsonl",\n    "tooltip_observations.jsonl", "knowledge_match_audit.jsonl",
+    "learning_queue.json", "learning_answers.jsonl", "observations.jsonl",
+    "tooltip_observations.jsonl", "knowledge_match_audit.jsonl",
 )
 
 
