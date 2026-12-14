@@ -343,7 +343,7 @@ def format_knowledge_summary(knowledge):
     ]
     if verified == 0:
         lines.append("Development seed is loaded; verified game knowledge will be added as it is confirmed.")
-    return "\\n".join(lines)
+    return "\n".join(lines)
 
 
 def update_learning_queue(result):
@@ -410,7 +410,7 @@ def format_learning_queue(queue):
             f'| approx x={item.get("x", "—")}, y={item.get("y", "—")}'
         )
     lines.append("These are OCR candidates, not understood game concepts. Verify their meaning before adding knowledge.")
-    return "\\n".join(lines)
+    return "\n".join(lines)
 
 
 def save_observation_record(hud_text, trade_text, recognized_text, resource_snapshot=None, events=None):
