@@ -1,0 +1,60 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from town_state import format_town_state, parse_hud_fields, update_town_state
+
+
+class TownStateTests(unittest.TestCase):
+    def test_hud_parser_preserves_unknown_values(self):
+        parsed = parse_hud_fields(
+            "IN-GAME DATE: October 1740     POPULATION: 1,322     TREASURY: 13,967.02"
+        )
+        self.assertEqual(parsed["game_date"], "October 1740")
+        self.assertEqual(parsed["population"], 1322)
+        self.assertEqual(parsed["treasury"], 13967.02)
+        missing = parse_hud_fields("IN-GAME DATE: — POPULATION: — TREASURY: —")
+        self.assertIsNone(missing["population"])
+        self.assertIsNone(missing["treasury"])
+
+    def test_state_merges_hud_and_preserves_missing_fields(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "town_state.json"
+            first = update_town_state(
+                path,
+                "IN-GAME DATE: October 1740 POPULATION: 322 TREASURY: 13967.02",
+                observed_at="2026-12-14T12:00:00-08:00",
+            )
+            second = update_town_state(
+                path,
+                "IN-GAME DATE: — POPULATION: — TREASURY: —",
+                observed_at="2026-12-14T12:01:00-08:00",
+            )
+            self.assertEqual(second["fields"]["population"]["value"], 322)
+            self.assertEqual(second["fields"]["population"]["observed_at"], "2026-12-14T12:00:00-08:00")
+            self.assertEqual(second["last_scan_at"], "2026-12-14T12:01:00-08:00")
+
+    def test_partial_resource_rows_do_not_replace_last_valid_resource_snapshot(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "town_state.json"
+            complete = [{"resource": "Brick", "values": {
+                "Stored": 500, "Produced": 100, "Imported": None, "Bought": None,
+                "Spent": 20, "Exported": None, "Sold": None, "Perished": None,
+            }}]
+            partial = [{"resource": "Brick", "values": {"Stored": 12, "Spent": 4}}]
+            first = update_town_state(path, resource_snapshot=complete, observed_at="t1")
+            second = update_town_state(path, resource_snapshot=partial, observed_at="t2")
+            self.assertEqual(second["resources"], first["resources"])
+            self.assertEqual(second["resources"]["items"][0]["values"]["Stored"], 500)
+
+    def test_empty_values_are_not_reported_as_zero(self):
+        state = {"fields": {}, "resources": {}, "events": {}, "trade": {}}
+        report = format_town_state(state)
+        self.assertIn("Population: Unknown", report)
+        self.assertIn("Treasury: Unknown", report)
+        self.assertIn("Missing fields are unknown, not zero", report)
+
+
+if __name__ == "__main__":
+    unittest.main()
