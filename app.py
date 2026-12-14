@@ -15,7 +15,7 @@ from PySide6.QtCore import Qt, QThread, Signal, QObject
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import (
     QApplication, QHBoxLayout, QLabel, QMainWindow, QPushButton,
-    QTextEdit, QVBoxLayout, QWidget, QFileDialog, QMessageBox
+    QTextEdit, QVBoxLayout, QWidget, QFileDialog, QMessageBox, QLineEdit
 )
 
 APP_DIR = Path(__file__).resolve().parent
@@ -24,6 +24,7 @@ LOCAL_DATA_ROOT = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData" / 
 APP_DATA_DIR = LOCAL_DATA_ROOT / "OstrivAIGovernor"
 SCREENSHOT_DIR = APP_DATA_DIR / "screenshots"
 OBSERVATION_LOG = APP_DATA_DIR / "observations.jsonl"
+LEARNING_ANSWERS_FILE = APP_DATA_DIR / "learning_answers.jsonl"
 EVENT_HISTORY_FILE = APP_DATA_DIR / "event_history.json"
 LEARNING_QUEUE_FILE = APP_DATA_DIR / "learning_queue.json"
 KNOWLEDGE_BASE_FILE = Path(getattr(sys, "_MEIPASS", APP_DIR)) / "knowledge_base.json"
@@ -423,6 +424,19 @@ def format_learning_queue(queue):
         lines.append(f'{item.get("text", "")} | seen {item.get("scans_seen", 1)} scans | confidence {float(item.get("confidence", 0)):.0%}')
     lines.append("Candidates are not understood game concepts. Confirm meaning before adding shared knowledge.")
     return "\n".join(lines)
+
+
+def save_learning_answer(question, answer):
+    """Save a player's explanation locally as an unverified learning note."""
+    question = " ".join(str(question).split())
+    answer = " ".join(str(answer).split())
+    if not question or not answer:
+        raise ValueError("Enter both a question/context and an answer.")
+    record = {"timestamp": datetime.now().astimezone().isoformat(timespec="seconds"), "question": question[:1000], "answer": answer[:4000], "status": "player_note_unverified"}
+    LEARNING_ANSWERS_FILE.parent.mkdir(parents=True, exist_ok=True)
+    with LEARNING_ANSWERS_FILE.open("a", encoding="utf-8") as target:
+        target.write(json.dumps(record, ensure_ascii=False) + "\n")
+    return record
 
 def save_observation_record(hud_text, trade_text, recognized_text, resource_snapshot=None, events=None):
     """Append one compact, timestamped observation for future trend analysis."""
@@ -878,6 +892,13 @@ class GovernorWindow(QMainWindow):
         self.learning_queue.setReadOnly(True)
         self.learning_queue.setMaximumHeight(190)
         self.learning_queue.setPlaceholderText("Repeated, unverified screen text will appear here…")
+        self.learning_question = QLineEdit()
+        self.learning_question.setPlaceholderText("Question or screen context")
+        self.learning_answer = QTextEdit()
+        self.learning_answer.setPlaceholderText("Your explanation — saved locally as unverified")
+        self.learning_answer.setMaximumHeight(80)
+        self.save_learning_answer_button = QPushButton("Save learning answer")
+        self.save_learning_answer_button.clicked.connect(self.save_learning_note)
 
         self.event_history = QTextEdit()
         self.event_history.setReadOnly(True)
@@ -933,6 +954,10 @@ class GovernorWindow(QMainWindow):
         layout.addWidget(self.knowledge_state)
         layout.addWidget(QLabel("Learning review queue (unverified OCR candidates)"))
         layout.addWidget(self.learning_queue)
+        layout.addWidget(QLabel("Learning notebook — player explanations (local, unverified)"))
+        layout.addWidget(self.learning_question)
+        layout.addWidget(self.learning_answer)
+        layout.addWidget(self.save_learning_answer_button)
         layout.addWidget(QLabel("Persistent event history (saved locally)"))
         layout.addWidget(self.event_history)
         layout.addWidget(QLabel("Governor priority review (recommendations only)"))
@@ -980,6 +1005,16 @@ class GovernorWindow(QMainWindow):
         self.write_log("Timestamped OCR observations are being saved locally for future trend analysis.")
         self.write_log(f"Recognized event history is saved locally at {EVENT_HISTORY_FILE}.")
         self.write_log(f"Unverified learning candidates are saved locally at {LEARNING_QUEUE_FILE}.")
+
+    def save_learning_note(self):
+        try:
+            save_learning_answer(self.learning_question.text(), self.learning_answer.toPlainText())
+        except (ValueError, OSError) as exc:
+            QMessageBox.warning(self, "Learning note not saved", str(exc))
+            return
+        self.learning_answer.clear()
+        self.write_log("Saved local unverified learning note.")
+        QMessageBox.information(self, "Saved", "Your explanation was saved locally for later review. It has not been added to shared knowledge.")
 
     def write_log(self, message):
         self.log.append(f"{time.strftime('%H:%M:%S')}  {message}")
