@@ -54,6 +54,32 @@ class EventRecognitionTests(unittest.TestCase):
         self.assertEqual(len(events), 1)
 
 
+class LearningQueueTests(unittest.TestCase):
+    def test_repeated_high_confidence_text_is_queued_without_claiming_meaning(self):
+        class PositionedOCRResult:
+            txts = ["Building is full", "abc", "Low confidence label"]
+            scores = [0.91, 0.99, 0.40]
+            boxes = [
+                [[10, 20], [110, 20], [110, 40], [10, 40]],
+                [[5, 5], [25, 5], [25, 15], [5, 15]],
+                [[30, 30], [90, 30], [90, 50], [30, 50]],
+            ]
+
+        with tempfile.TemporaryDirectory() as folder:
+            queue_path = Path(folder) / "learning_queue.json"
+            with patch.object(app, "LEARNING_QUEUE_FILE", queue_path):
+                first = app.update_learning_queue(PositionedOCRResult())
+                second = app.update_learning_queue(PositionedOCRResult())
+            self.assertEqual(len(first), 1)
+            self.assertEqual(len(second), 1)
+            self.assertEqual(second[0]["status"], "unverified")
+            self.assertEqual(second[0]["scans_seen"], 2)
+            self.assertEqual(second[0]["x"], 60)
+            self.assertEqual(second[0]["y"], 30)
+            self.assertIn("unverified game concepts", app.format_learning_queue(second))
+            self.assertEqual(json.loads(queue_path.read_text(encoding="utf-8"))[0]["scans_seen"], 2)
+
+
 class EventHistoryTests(unittest.TestCase):
     def test_repeated_event_updates_existing_record(self):
         with tempfile.TemporaryDirectory() as folder:
