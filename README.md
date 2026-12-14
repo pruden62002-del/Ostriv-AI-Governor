@@ -20,6 +20,7 @@ This version captures the primary monitor and performs **offline OCR (text recog
 - An initial trade-screen parser recognizes the observed import/export layout, trading partner, travel/visit timing, spending and quantity limits, and goods listed under Offers and Demands. It is calibrated to the user's observed 1920×1080 layout and must be validated in-game.
 - The confirmed “Storage is full” icon is a building-level condition that can appear at warehouses, trading posts, and trading docks. It is not yet automatically detected or acted upon.
 - Food, wood, other resources, and most building statuses are not yet classified.
+- The dashboard includes an offline, deterministic town-review layer that ranks current-scan events and resource warnings, shows the evidence behind each finding, and suggests what to inspect next. It does not infer hidden state or issue game actions.
 - The app does not click/type, make settlement decisions, or autonomously control Ostriv.
 - It does not modify Ostriv saves.
 
@@ -32,6 +33,10 @@ Extract the entire Windows build folder and run `OstrivAIGovernor.exe`. Keep the
 ## Learning-first development direction
 
 During development, unfamiliar Ostriv interface text is collected for review. The shared, versioned `knowledge_base.json` now includes an initial set of source-documented facts from official Alpha 5 developer updates, including crop timing rules, winter crops, warehouse linking, farm storage, livestock water use, salary statistics, and selected interface behavior. Each entry records its source, date, confidence, and version scope. The bundle also records unresolved questions where exact values or the player's installed hotfix still need confirmation. The local OCR review queue is development evidence, not a finished self-training AI: OCR text alone cannot establish what a button, icon, or mechanic means. Features described by the developer as upcoming Alpha 6 are not treated as current Alpha 5 mechanics.
+
+## Offline decision review
+
+The structured review engine is implemented in `decision_engine.py` and is covered by isolated unit tests. It consumes only current-scan event detections and parsed resource rows. Explicit zero and unknown OCR values remain distinct; cumulative counters are not converted into rates; resource category totals are not summed with component rows. Findings are inspection prompts with evidence and confidence labels. This is not autonomous town management and no mouse/keyboard controls are enabled.
 
 ## Next development stages
 
