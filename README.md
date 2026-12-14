@@ -57,4 +57,4 @@ The town snapshot also records scan-to-scan changes in population and treasury w
 
 ### Observation freshness
 
-The persistent town snapshot labels each observation as fresh (up to 5 minutes), aging (over 5 and up to 30 minutes), stale (over 30 minutes), or never observed. These labels describe the age of the last successful OCR observation, not whether the underlying game value is correct or whether the game itself has changed.
+The persistent town snapshot labels each observation as fresh (up to 5 minutes), aging (over 5 and up to 30 minutes), stale (over 30 minutes), or never observed. These labels describe the age of the last successful OCR observation, not whether the underlying game value is correct or whether the game itself has changed. The displayed age is recalculated whenever the town snapshot panel is refreshed.
