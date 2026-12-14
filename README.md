@@ -76,3 +76,8 @@ The app now has a conservative data model for future construction-queue recognit
 
 
 The dashboard includes a construction-queue status panel. Until a calibrated queue observation is available, it explicitly reports that the queue has not been observed; it does not infer active or paused projects from general screen OCR.
+
+
+### User-driven tooltip cursor calibration
+
+Press **F9** while the pointer is over a game element whose tooltip you want the Governor to inspect later. The app records the current screen coordinates and timestamp in its local data folder. It does not move or click the pointer and does not trigger a tooltip scan. This is calibration groundwork only; automatic tooltip observation is not enabled.

@@ -15,6 +15,8 @@ from decision_engine import build_town_review, format_town_review
 from town_state import update_town_state, format_town_state
 from construction_queue import format_construction_queue, update_construction_queue
 from pynput import keyboard
+from pynput.mouse import Controller as MouseController
+from cursor_calibration import load_cursor_calibration, save_cursor_calibration
 from PySide6.QtCore import Qt, QThread, Signal, QObject
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import (
@@ -33,6 +35,7 @@ EVENT_HISTORY_FILE = APP_DATA_DIR / "event_history.json"
 LEARNING_QUEUE_FILE = APP_DATA_DIR / "learning_queue.json"
 TOWN_STATE_FILE = APP_DATA_DIR / "town_state.json"
 CONSTRUCTION_QUEUE_FILE = APP_DATA_DIR / "construction_queue.json"
+CURSOR_CALIBRATION_FILE = APP_DATA_DIR / "cursor_calibration.json"
 KNOWLEDGE_BASE_FILE = Path(getattr(sys, "_MEIPASS", APP_DIR)) / "knowledge_base.json"
 APP_DATA_DIR.mkdir(parents=True, exist_ok=True)
 SCREENSHOT_DIR.mkdir(parents=True, exist_ok=True)
@@ -536,6 +539,7 @@ OCR_MAX_SIZE = (1600, 900)
 
 class HotkeyBridge(QObject):
     freeze_requested = Signal()
+    calibration_requested = Signal()
 
 
 class CaptureWorker(QThread):
@@ -928,6 +932,7 @@ class GovernorWindow(QMainWindow):
 
         self.bridge = HotkeyBridge()
         self.bridge.freeze_requested.connect(self.freeze_frame)
+        self.bridge.calibration_requested.connect(self.calibrate_cursor_position)
 
         self.preview = QLabel("Waiting for screen capture…")
         self.preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -973,6 +978,12 @@ class GovernorWindow(QMainWindow):
         self.construction_queue = QTextEdit()
         self.construction_queue.setReadOnly(True)
         self.construction_queue.setMaximumHeight(150)
+        self.cursor_calibration_status = QLabel("Tooltip calibration: not set — hover over a tooltip target and press F9")
+        self.cursor_calibration_status.setWordWrap(True)
+        try:
+            self.cursor_calibration_status.setText(format_cursor_calibration(load_cursor_calibration(CURSOR_CALIBRATION_FILE)))
+        except (OSError, ValueError):
+            self.cursor_calibration_status.setText("Tooltip calibration: unavailable")
         try:
             queue_state = update_construction_queue(CONSTRUCTION_QUEUE_FILE, rows=None)
             self.construction_queue.setPlainText(format_construction_queue(queue_state))
@@ -1040,6 +1051,8 @@ class GovernorWindow(QMainWindow):
         layout.addWidget(self.town_state)
         layout.addWidget(QLabel("Construction queue — calibrated observation only"))
         layout.addWidget(self.construction_queue)
+        layout.addWidget(QLabel("Tooltip cursor calibration (F9 — records position only)"))
+        layout.addWidget(self.cursor_calibration_status)
         layout.addWidget(QLabel("Recognized Ostriv trade information"))
         layout.addWidget(self.trade_state)
         layout.addWidget(QLabel("Recognized Ostriv resource table"))
@@ -1149,8 +1162,20 @@ class GovernorWindow(QMainWindow):
         try:
             if key == keyboard.Key.f8:
                 self.bridge.freeze_requested.emit()
+            elif key == keyboard.Key.f9:
+                self.bridge.calibration_requested.emit()
         except Exception:
             pass
+
+    def calibrate_cursor_position(self):
+        try:
+            x, y = MouseController().position
+            saved = save_cursor_calibration(CURSOR_CALIBRATION_FILE, x, y)
+            self.cursor_calibration_status.setText(format_cursor_calibration(saved))
+            self.write_log(f"Saved tooltip cursor calibration at screen position ({x}, {y}). Cursor was not moved.")
+        except (OSError, ValueError, RuntimeError) as exc:
+            self.write_log(f"Could not save cursor calibration: {exc}")
+            self.cursor_calibration_status.setText(f"Tooltip calibration failed: {exc}")
 
     def freeze_frame(self):
         self.capture_worker.set_paused(True)
