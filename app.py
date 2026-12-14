@@ -19,6 +19,7 @@ from pynput.mouse import Controller as MouseController
 from cursor_calibration import format_cursor_calibration, load_cursor_calibration, save_cursor_calibration
 from tooltip_observations import extract_near_cursor, append_tooltip_observation, format_tooltip_observation
 from knowledge_matcher import load_knowledge_base, match_observed_tokens, format_knowledge_matches, append_knowledge_match_audit
+from ocr_quality import build_quality_record, append_quality_record, format_quality_history
 from PySide6.QtCore import Qt, QThread, Signal, QObject
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import (
@@ -40,6 +41,7 @@ CONSTRUCTION_QUEUE_FILE = APP_DATA_DIR / "construction_queue.json"
 CURSOR_CALIBRATION_FILE = APP_DATA_DIR / "cursor_calibration.json"
 TOOLTIP_OBSERVATIONS_FILE = APP_DATA_DIR / "tooltip_observations.jsonl"
 KNOWLEDGE_MATCH_AUDIT_FILE = APP_DATA_DIR / "knowledge_match_audit.jsonl"
+OCR_QUALITY_HISTORY_FILE = APP_DATA_DIR / "ocr_quality_history.json"
 KNOWLEDGE_BASE_FILE = Path(getattr(sys, "_MEIPASS", APP_DIR)) / "knowledge_base.json"
 APP_DATA_DIR.mkdir(parents=True, exist_ok=True)
 SCREENSHOT_DIR.mkdir(parents=True, exist_ok=True)
@@ -124,6 +126,7 @@ DIAGNOSTIC_FILES = (
     "construction_queue.json", "cursor_calibration.json",
     "learning_queue.json", "learning_answers.jsonl", "observations.jsonl",
     "tooltip_observations.jsonl", "knowledge_match_audit.jsonl",
+    "ocr_quality_history.json",
 )
 
 
@@ -604,6 +607,7 @@ class OCRWorker(QThread):
     learning_queue_ready = Signal(str)
     town_state_ready = Signal(str)
     tooltip_observation_ready = Signal(str)
+    quality_ready = Signal(str)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -893,6 +897,12 @@ class OCRWorker(QThread):
                 hud_text = self.extract_ostriv_hud(result)
                 trade_text = self.extract_ostriv_trade(result)
                 resources_text = self.extract_ostriv_resources(result)
+                try:
+                    quality_record = build_quality_record(result, hud_text, resources_text)
+                    quality_history = append_quality_record(OCR_QUALITY_HISTORY_FILE, quality_record)
+                    self.quality_ready.emit(format_quality_history(quality_history))
+                except (OSError, ValueError, TypeError) as quality_error:
+                    self.error_ready.emit(f"OCR quality history could not be saved: {quality_error}")
                 self.state_ready.emit(hud_text)
                 self.trade_ready.emit(trade_text)
                 self.resources_ready.emit(resources_text)
@@ -1015,6 +1025,17 @@ class GovernorWindow(QMainWindow):
         self.construction_queue = QTextEdit()
         self.construction_queue.setReadOnly(True)
         self.construction_queue.setMaximumHeight(150)
+        self.ocr_quality = QTextEdit()
+        self.ocr_quality.setReadOnly(True)
+        self.ocr_quality.setMaximumHeight(130)
+        try:
+            if OCR_QUALITY_HISTORY_FILE.exists():
+                with OCR_QUALITY_HISTORY_FILE.open("r", encoding="utf-8") as source:
+                    self.ocr_quality.setPlainText(format_quality_history(json.load(source)))
+            else:
+                self.ocr_quality.setPlainText("OCR QUALITY: waiting for first scan.")
+        except (OSError, ValueError, json.JSONDecodeError):
+            self.ocr_quality.setPlainText("OCR QUALITY: saved history unavailable.")
         self.tooltip_observation = QTextEdit()
         self.tooltip_observation.setReadOnly(True)
         self.tooltip_observation.setMaximumHeight(150)
@@ -1089,6 +1110,8 @@ class GovernorWindow(QMainWindow):
         layout.addLayout(buttons)
         layout.addWidget(QLabel("Offline screen text recognition"))
         layout.addWidget(self.ocr_status)
+        layout.addWidget(QLabel("OCR quality and scan history (recognition confidence, not game-state certainty)"))
+        layout.addWidget(self.ocr_quality)
         layout.addWidget(QLabel("Recognized Ostriv game state"))
         layout.addWidget(self.game_state)
         layout.addWidget(QLabel("Persistent town snapshot"))
@@ -1143,6 +1166,7 @@ class GovernorWindow(QMainWindow):
         self.ocr_worker.learning_queue_ready.connect(self.learning_queue.setPlainText)
         self.ocr_worker.town_state_ready.connect(self.town_state.setPlainText)
         self.ocr_worker.tooltip_observation_ready.connect(self.tooltip_observation.setPlainText)
+        self.ocr_worker.quality_ready.connect(self.ocr_quality.setPlainText)
         self.ocr_worker.status_ready.connect(self.ocr_status.setText)
         self.ocr_worker.error_ready.connect(self.on_ocr_error)
         self.ocr_worker.start()

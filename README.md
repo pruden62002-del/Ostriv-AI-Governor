@@ -101,3 +101,7 @@ Manual tooltip-area scans are compared against the shipped knowledge base using 
 ### Tooltip knowledge-match audit
 
 Manual calibrated-region scans now append direct label-overlap matches to `knowledge_match_audit.jsonl` in the local app-data folder. Each record preserves the observed OCR text, matched knowledge-base ID, source, version scope, evidence type, confidence, timestamp, and an explicit `unverified_candidate` status. The audit is included in diagnostic exports. It does not change the shared knowledge base, verify that nearby text is a tooltip, or infer a game mechanic.
+
+### OCR quality history
+
+The dashboard displays the latest OCR quality observations and retains the most recent 100 scans in `ocr_quality_history.json`. Each record includes the number of recognized text items, average and median OCR confidence, the number below the review threshold, and whether the existing HUD and resource parsers returned readable data. Confidence describes the OCR engine's text-recognition score only; it does not establish that a value was assigned to the correct game field. The history is local and included in diagnostic exports.
