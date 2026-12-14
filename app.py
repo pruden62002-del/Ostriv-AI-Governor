@@ -118,6 +118,20 @@ def analyze_resource_trends(snapshot, hud_text=""):
     if not snapshot:
         return "RESOURCE TRENDS: waiting for a readable resource table."
 
+    # A partial OCR pass must never replace a good baseline. The parser adds a
+    # key for every recognized column heading, even when an individual cell is
+    # unreadable (None); fewer than six columns means the table itself was not
+    # reliably recognized in this scan.
+    expected_columns = {"Stored", "Produced", "Imported", "Bought", "Spent", "Exported", "Sold", "Perished"}
+    incomplete_rows = [
+        item.get("resource", "Unknown") for item in snapshot
+        if len(set((item.get("values") or {}).keys()) & expected_columns) < 6
+    ]
+    if incomplete_rows:
+        names = ", ".join(str(name) for name in incomplete_rows[:5])
+        return ("RESOURCE TRENDS: incomplete OCR snapshot; previous baseline preserved. "
+                f"At least six of eight columns are required per row. Affected rows: {names}")
+
     try:
         game_date = hud_text.split("IN-GAME DATE:", 1)[1].split("POPULATION:", 1)[0].strip() if "IN-GAME DATE:" in hud_text else ""
         columns = ("Stored", "Produced", "Imported", "Bought", "Spent", "Exported", "Sold", "Perished")
