@@ -34,6 +34,23 @@ class OCRQualityTests(unittest.TestCase):
             self.assertEqual(history[0]["recognized_items"], 5)
             self.assertEqual(json.loads(path.read_text(encoding="utf-8")), history)
 
+
+    def test_formatter_reports_rolling_parser_coverage(self):
+        history = [
+            {"observed_at":"1","recognized_items":5,"average_confidence":0.8,"median_confidence":0.8,"low_confidence_items":0,"hud_readable":True,"resources_readable":False},
+            {"observed_at":"2","recognized_items":7,"average_confidence":0.6,"median_confidence":0.6,"low_confidence_items":1,"hud_readable":True,"resources_readable":True},
+        ]
+        report = format_quality_history(history)
+        self.assertIn("HUD readable 2/2", report)
+        self.assertIn("resource table readable 1/2", report)
+        self.assertIn("Mean per-scan OCR confidence", report)
+        self.assertIn("70%", report)
+
+    def test_formatter_handles_missing_coverage_fields(self):
+        report = format_quality_history([{"observed_at":"now"}])
+        self.assertIn("HUD readable 0/1", report)
+        self.assertIn("resource table readable 0/1", report)
+
     def test_formatter_discloses_confidence_limit(self):
         report = format_quality_history([{"observed_at":"now","recognized_items":4,"average_confidence":0.9,"median_confidence":0.9,"low_confidence_items":0,"hud_readable":True,"resources_readable":False}])
         self.assertIn("not proof", report.lower())
