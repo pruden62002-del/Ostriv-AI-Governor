@@ -146,7 +146,6 @@ def format_town_state(state):
         f"Current detected events: {len(events.get('items', []))} "
         f"(last observed: {events.get('observed_at') or 'never'})",
         f"Last scan: {state.get('last_scan_at') or 'never'}",
-        "Missing fields are unknown, not zero. This snapshot does not control the game.",
     ]
     if changes:
         lines.append("RECENT HUD CHANGES:")
