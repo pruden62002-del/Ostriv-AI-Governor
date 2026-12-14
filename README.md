@@ -36,6 +36,6 @@ During development, unfamiliar Ostriv interface text is collected for review. Th
 ## Next development stages
 
 1. Validate the month/year/population/treasury parser across different game states and UI layouts.
-2. Validate trade-screen parsing and identify food, wood, other resources, building status, and alerts.
-3. Track values over time and store settlement state locally.
+2. Validate trade-screen parsing and identify food, wood, other resources, building status, and alerts. Construction queue state must distinguish active projects from paused queued projects.
+3. Track stock levels and changes in cumulative production/trade/consumption counters between observations; these are deltas, not rates unless elapsed in-game time is known. Aggregate category totals must be kept separate from individual goods.
 4. Add a decision engine, then carefully verified game controls.
