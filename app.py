@@ -107,20 +107,21 @@ RESOURCE_TREND_FILE = APP_DATA_DIR / "resource_trends.json"
 
 
 def analyze_resource_trends(snapshot, hud_text=""):
-    """Compare current stored quantities with the last saved observation.
+    """Compare stocks and cumulative counters with the previous saved observation.
 
-    Only current stock and increases in cumulative Perished totals are reported.
-    Other cumulative columns are intentionally not treated as interval rates.
+    Counter differences are reported as changes between scans, never as rates.
+    Negative cumulative-counter deltas are treated as a possible save/reset
+    rather than negative production or consumption.
     """
     if not snapshot:
         return "RESOURCE TRENDS: waiting for a readable resource table."
 
     try:
         game_date = hud_text.split("IN-GAME DATE:", 1)[1].split("POPULATION:", 1)[0].strip() if "IN-GAME DATE:" in hud_text else ""
+        columns = ("Stored", "Produced", "Imported", "Bought", "Spent", "Exported", "Sold", "Perished")
         current = {
             item.get("resource", "Unknown"): {
-                "Stored": item.get("values", {}).get("Stored"),
-                "Perished": item.get("values", {}).get("Perished"),
+                column: item.get("values", {}).get(column) for column in columns
             }
             for item in snapshot
         }
@@ -133,7 +134,6 @@ def analyze_resource_trends(snapshot, hud_text=""):
             previous = saved.get("resources", {})
             previous_date = saved.get("game_date", "")
 
-        # A backwards in-game calendar jump usually means a different/older save.
         import re
         def date_key(value):
             match = re.search(r"([A-Za-z]+)\s+(\d{4})", value)
@@ -156,7 +156,8 @@ def analyze_resource_trends(snapshot, hud_text=""):
             return ("RESOURCE TRENDS: baseline saved. Keep the Resources table open; "
                     "the Governor needs another observation to calculate changes.")
 
-        increases, decreases, spoilage = [], [], []
+        increases, decreases, counter_changes, spoilage = [], [], [], []
+        counter_columns = ("Produced", "Imported", "Bought", "Spent", "Exported", "Sold", "Perished")
         for name, values in current.items():
             old = previous.get(name, {})
             now_stock, old_stock = values.get("Stored"), old.get("Stored")
@@ -166,13 +167,16 @@ def analyze_resource_trends(snapshot, hud_text=""):
                     increases.append(f"{name}: +{delta:,} stored")
                 elif delta < 0:
                     decreases.append(f"{name}: {delta:,} stored")
-            now_perished, old_perished = values.get("Perished"), old.get("Perished")
-            if isinstance(now_perished, int) and isinstance(old_perished, int):
-                delta = now_perished - old_perished
-                if delta > 0:
-                    spoilage.append(f"{name}: +{delta:,} perished")
 
-        # Save only a changed observation, so identical scans do not create false trends.
+            for column in counter_columns:
+                now_value, old_value = values.get(column), old.get(column)
+                if isinstance(now_value, int) and isinstance(old_value, int):
+                    delta = now_value - old_value
+                    if delta > 0:
+                        counter_changes.append(f"{name} {column.lower()}: +{delta:,}")
+                        if column == "Perished":
+                            spoilage.append(f"{name}: +{delta:,} perished")
+
         if current != previous or game_date != previous_date:
             with RESOURCE_TREND_FILE.open("w", encoding="utf-8") as target:
                 json.dump({"game_date": game_date, "resources": current}, target, ensure_ascii=False, indent=2)
@@ -180,12 +184,12 @@ def analyze_resource_trends(snapshot, hud_text=""):
         lines = ["RESOURCE TRENDS: comparison with previous saved observation"]
         lines.append("STOCK INCREASES: " + ("; ".join(increases[:8]) if increases else "none detected"))
         lines.append("STOCK DECREASES: " + ("; ".join(decreases[:8]) if decreases else "none detected"))
+        lines.append("COUNTER INCREASES: " + ("; ".join(counter_changes[:12]) if counter_changes else "none detected"))
         lines.append("NEW RECORDED SPOILAGE: " + ("; ".join(spoilage[:8]) if spoilage else "none detected"))
-        lines.append("Changes are between observations, not production rates or proof of a shortage.")
+        lines.append("These are counter changes between observations, not per-minute rates. Aggregate rows and individual goods are separate; do not add them together.")
         return "\n".join(lines)
     except Exception as exc:
         return f"RESOURCE TRENDS: unable to compare observations ({exc})"
-
 
 def recognize_game_events(result):
     """Extract conservative event signals from visible OCR text."""
