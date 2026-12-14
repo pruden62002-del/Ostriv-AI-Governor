@@ -48,6 +48,37 @@ class TownStateTests(unittest.TestCase):
             self.assertEqual(second["resources"], first["resources"])
             self.assertEqual(second["resources"]["items"][0]["values"]["Stored"], 500)
 
+    def test_population_and_treasury_changes_are_recorded_between_scans(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "town_state.json"
+            update_town_state(
+                path,
+                "IN-GAME DATE: October 1740 POPULATION: 322 TREASURY: 13967.02",
+                observed_at="t1",
+            )
+            state = update_town_state(
+                path,
+                "IN-GAME DATE: October 1740 POPULATION: 326 TREASURY: 14100.50",
+                observed_at="t2",
+            )
+            changes = state["changes"]
+            self.assertEqual(len(changes), 2)
+            population = next(item for item in changes if item["field"] == "population")
+            treasury = next(item for item in changes if item["field"] == "treasury")
+            self.assertEqual(population["delta"], 4)
+            self.assertAlmostEqual(treasury["delta"], 133.48)
+            report = format_town_state(state)
+            self.assertIn("population: 322 -> 326 (+4)", report)
+            self.assertIn("Changes are scan-to-scan observations, not rates", report)
+
+    def test_repeated_identical_scans_do_not_create_false_changes(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "town_state.json"
+            hud = "IN-GAME DATE: October 1740 POPULATION: 322 TREASURY: 13967.02"
+            update_town_state(path, hud, observed_at="t1")
+            state = update_town_state(path, hud, observed_at="t2")
+            self.assertEqual(state["changes"], [])
+
     def test_empty_values_are_not_reported_as_zero(self):
         state = {"fields": {}, "resources": {}, "events": {}, "trade": {}}
         report = format_town_state(state)
