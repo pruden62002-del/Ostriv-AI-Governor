@@ -26,7 +26,7 @@ SCREENSHOT_DIR = APP_DATA_DIR / "screenshots"
 OBSERVATION_LOG = APP_DATA_DIR / "observations.jsonl"
 EVENT_HISTORY_FILE = APP_DATA_DIR / "event_history.json"
 LEARNING_QUEUE_FILE = APP_DATA_DIR / "learning_queue.json"
-KNOWLEDGE_BASE_FILE = APP_DIR / "knowledge_base.json"
+KNOWLEDGE_BASE_FILE = Path(getattr(sys, "_MEIPASS", APP_DIR)) / "knowledge_base.json"
 APP_DATA_DIR.mkdir(parents=True, exist_ok=True)
 SCREENSHOT_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -304,6 +304,46 @@ def format_event_history(history):
         )
     lines.append("Historical signals may be resolved; check the live event panel before acting.")
     return "\n".join(lines)
+
+
+def load_shared_knowledge_base():
+    """Load the shipped, versioned knowledge bundle without inventing facts."""
+    empty = {
+        "schema_version": 1, "game": "Ostriv",
+        "knowledge_status": "development_seed", "concepts": [],
+        "ui_elements": [], "mechanics": [], "unresolved_questions": [],
+    }
+    try:
+        if not KNOWLEDGE_BASE_FILE.exists():
+            return empty
+        with KNOWLEDGE_BASE_FILE.open("r", encoding="utf-8") as source:
+            data = json.load(source)
+        if data.get("game") != "Ostriv" or not isinstance(data.get("schema_version"), int):
+            raise ValueError("Unexpected knowledge-base format")
+        for key in ("concepts", "ui_elements", "mechanics", "unresolved_questions"):
+            if not isinstance(data.get(key, []), list):
+                raise ValueError(f"Knowledge-base section {key} must be a list")
+        return data
+    except Exception as exc:
+        raise ValueError(f"Could not load shared Ostriv knowledge base: {exc}") from exc
+
+
+def format_knowledge_summary(knowledge):
+    counts = {
+        key: len(knowledge.get(key, []))
+        for key in ("concepts", "ui_elements", "mechanics")
+    }
+    verified = sum(counts.values())
+    lines = [
+        f'SHARED OSTRIV KNOWLEDGE — schema v{knowledge.get("schema_version", 1)}',
+        f'Verified entries: {verified}',
+        f'Concepts: {counts["concepts"]} | UI elements: {counts["ui_elements"]} | Mechanics: {counts["mechanics"]}',
+        f'Unresolved questions: {len(knowledge.get("unresolved_questions", []))}',
+        "Only verified entries belong in this shared bundle. Local OCR candidates are not automatically promoted.",
+    ]
+    if verified == 0:
+        lines.append("Development seed is loaded; verified game knowledge will be added as it is confirmed.")
+    return "\\n".join(lines)
 
 
 def update_learning_queue(result):
@@ -815,6 +855,14 @@ class GovernorWindow(QMainWindow):
         self.events_state.setMaximumHeight(120)
         self.events_state.setPlaceholderText("Recognized game notifications and event signals will appear here…")
 
+        self.knowledge_state = QTextEdit()
+        self.knowledge_state.setReadOnly(True)
+        self.knowledge_state.setMaximumHeight(110)
+        try:
+            self.knowledge_state.setPlainText(format_knowledge_summary(load_shared_knowledge_base()))
+        except ValueError as exc:
+            self.knowledge_state.setPlainText(str(exc))
+
         self.learning_queue = QTextEdit()
         self.learning_queue.setReadOnly(True)
         self.learning_queue.setMaximumHeight(190)
@@ -870,6 +918,8 @@ class GovernorWindow(QMainWindow):
         layout.addWidget(self.resource_insights)
         layout.addWidget(QLabel("Recognized game events"))
         layout.addWidget(self.events_state)
+        layout.addWidget(QLabel("Shared Ostriv knowledge (shipped with the app)"))
+        layout.addWidget(self.knowledge_state)
         layout.addWidget(QLabel("Learning review queue (unverified OCR candidates)"))
         layout.addWidget(self.learning_queue)
         layout.addWidget(QLabel("Persistent event history (saved locally)"))
