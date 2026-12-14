@@ -36,6 +36,21 @@ class ResourceParserTests(unittest.TestCase):
 
 
 class ResourceTrendTests(unittest.TestCase):
+    def test_incomplete_ocr_snapshot_does_not_replace_saved_baseline(self):
+        with tempfile.TemporaryDirectory() as folder:
+            trend_path = Path(folder) / "resource_trends.json"
+            saved = {"game_date": "October 1740", "resources": {
+                "Brick": {"Stored": 500, "Produced": 100, "Imported": None, "Bought": None,
+                          "Spent": 20, "Exported": None, "Sold": None, "Perished": None}
+            }}
+            trend_path.write_text(json.dumps(saved), encoding="utf-8")
+            partial = [{"resource": "Brick", "values": {"Stored": 10, "Spent": 4}}]
+            with patch.object(app, "RESOURCE_TREND_FILE", trend_path):
+                report = app.analyze_resource_trends(partial, "IN-GAME DATE: October 1740")
+            self.assertIn("incomplete OCR snapshot", report)
+            self.assertIn("baseline preserved", report)
+            self.assertEqual(json.loads(trend_path.read_text(encoding="utf-8")), saved)
+
 
     def test_resource_trends_compare_all_cumulative_counters_without_claiming_rates(self):
         with tempfile.TemporaryDirectory() as folder:
