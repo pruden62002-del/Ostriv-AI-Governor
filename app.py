@@ -25,6 +25,8 @@ APP_DATA_DIR = LOCAL_DATA_ROOT / "OstrivAIGovernor"
 SCREENSHOT_DIR = APP_DATA_DIR / "screenshots"
 OBSERVATION_LOG = APP_DATA_DIR / "observations.jsonl"
 EVENT_HISTORY_FILE = APP_DATA_DIR / "event_history.json"
+LEARNING_QUEUE_FILE = APP_DATA_DIR / "learning_queue.json"
+KNOWLEDGE_BASE_FILE = APP_DIR / "knowledge_base.json"
 APP_DATA_DIR.mkdir(parents=True, exist_ok=True)
 SCREENSHOT_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -304,6 +306,73 @@ def format_event_history(history):
     return "\n".join(lines)
 
 
+def update_learning_queue(result):
+    """Collect repeated, high-confidence OCR text for later human verification.
+
+    This deliberately does not assign meaning to unfamiliar text. Candidates
+    remain unverified until a developer confirms what the UI element means.
+    """
+    if result is None or not result.txts:
+        return []
+    now = datetime.now().astimezone().isoformat(timespec="seconds")
+    queue = []
+    try:
+        if LEARNING_QUEUE_FILE.exists():
+            with LEARNING_QUEUE_FILE.open("r", encoding="utf-8") as source:
+                queue = json.load(source)
+        by_text = {" ".join(item.get("text", "").lower().split()): item for item in queue}
+        for index, raw in enumerate(result.txts):
+            text_value = " ".join(str(raw).strip().split())
+            if len(text_value) < 3 or len(text_value) > 80:
+                continue
+            if not any(character.isalpha() for character in text_value):
+                continue
+            score = float(result.scores[index]) if getattr(result, "scores", None) is not None and index < len(result.scores) else 0.0
+            if score < 0.75:
+                continue
+            x = y = None
+            if getattr(result, "boxes", None) is not None and index < len(result.boxes):
+                box = result.boxes[index]
+                x = int(sum(float(point[0]) for point in box) / 4)
+                y = int(sum(float(point[1]) for point in box) / 4)
+            key = " ".join(text_value.lower().split())
+            item = by_text.get(key)
+            if item is None:
+                item = {
+                    "text": text_value[:80], "status": "unverified",
+                    "first_seen": now, "last_seen": now, "scans_seen": 1,
+                    "confidence": round(score, 3), "x": x, "y": y,
+                }
+                queue.append(item)
+                by_text[key] = item
+            else:
+                item["last_seen"] = now
+                item["scans_seen"] = int(item.get("scans_seen", 0)) + 1
+                item["confidence"] = max(float(item.get("confidence", 0)), round(score, 3))
+                item["x"], item["y"] = x, y
+        queue = sorted(queue, key=lambda item: (item.get("scans_seen", 0), item.get("last_seen", "")), reverse=True)[:250]
+        with LEARNING_QUEUE_FILE.open("w", encoding="utf-8") as target:
+            json.dump(queue, target, ensure_ascii=False, indent=2)
+        return queue
+    except Exception as exc:
+        raise OSError(f"Could not update learning review queue: {exc}") from exc
+
+
+def format_learning_queue(queue):
+    pending = [item for item in queue if item.get("status") == "unverified"]
+    if not pending:
+        return "LEARNING REVIEW: no unverified screen-text candidates yet."
+    lines = [f"LEARNING REVIEW: {len(pending)} unverified text candidates (showing 20)"]
+    for item in pending[:20]:
+        lines.append(
+            f'{item.get("text", "")} | seen {item.get("scans_seen", 1)} scans '
+            f'| confidence {float(item.get("confidence", 0)):.0%} '
+            f'| approx x={item.get("x", "—")}, y={item.get("y", "—")}'
+        )
+    lines.append("These are OCR candidates, not understood game concepts. Verify their meaning before adding knowledge.")
+    return "\\n".join(lines)
+
+
 def save_observation_record(hud_text, trade_text, recognized_text, resource_snapshot=None, events=None):
     """Append one compact, timestamped observation for future trend analysis."""
     record = {
@@ -387,6 +456,7 @@ class OCRWorker(QThread):
     events_ready = Signal(str)
     decision_brief_ready = Signal(str)
     event_history_ready = Signal(str)
+    learning_queue_ready = Signal(str)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -655,6 +725,10 @@ class OCRWorker(QThread):
                 resource_insights = analyze_resource_snapshot(parsed_snapshot)
                 resource_trends = analyze_resource_trends(parsed_snapshot, hud_text)
                 events = recognize_game_events(result)
+                try:
+                    self.learning_queue_ready.emit(format_learning_queue(update_learning_queue(result)))
+                except OSError as exc:
+                    self.error_ready.emit(str(exc))
                 event_lines = ["GAME EVENTS: " + (str(len(events)) + " detected" if events else "no known event phrases detected")]
                 event_lines.extend(f'[{item["severity"]}] {item["category"]}: {item["text"]}' for item in events[:12])
                 self.events_ready.emit("\n".join(event_lines))
@@ -741,6 +815,11 @@ class GovernorWindow(QMainWindow):
         self.events_state.setMaximumHeight(120)
         self.events_state.setPlaceholderText("Recognized game notifications and event signals will appear here…")
 
+        self.learning_queue = QTextEdit()
+        self.learning_queue.setReadOnly(True)
+        self.learning_queue.setMaximumHeight(190)
+        self.learning_queue.setPlaceholderText("Repeated, unverified screen text will appear here…")
+
         self.event_history = QTextEdit()
         self.event_history.setReadOnly(True)
         self.event_history.setMaximumHeight(170)
@@ -791,6 +870,8 @@ class GovernorWindow(QMainWindow):
         layout.addWidget(self.resource_insights)
         layout.addWidget(QLabel("Recognized game events"))
         layout.addWidget(self.events_state)
+        layout.addWidget(QLabel("Learning review queue (unverified OCR candidates)"))
+        layout.addWidget(self.learning_queue)
         layout.addWidget(QLabel("Persistent event history (saved locally)"))
         layout.addWidget(self.event_history)
         layout.addWidget(QLabel("Governor priority review (recommendations only)"))
@@ -816,6 +897,7 @@ class GovernorWindow(QMainWindow):
         self.ocr_worker.events_ready.connect(self.events_state.setPlainText)
         self.ocr_worker.decision_brief_ready.connect(self.decision_brief.setPlainText)
         self.ocr_worker.event_history_ready.connect(self.event_history.setPlainText)
+        self.ocr_worker.learning_queue_ready.connect(self.learning_queue.setPlainText)
         self.ocr_worker.status_ready.connect(self.ocr_status.setText)
         self.ocr_worker.error_ready.connect(self.on_ocr_error)
         self.ocr_worker.start()
@@ -836,6 +918,7 @@ class GovernorWindow(QMainWindow):
         self.write_log(f"Persistent data folder: {APP_DATA_DIR}")
         self.write_log("Timestamped OCR observations are being saved locally for future trend analysis.")
         self.write_log(f"Recognized event history is saved locally at {EVENT_HISTORY_FILE}.")
+        self.write_log(f"Unverified learning candidates are saved locally at {LEARNING_QUEUE_FILE}.")
 
     def write_log(self, message):
         self.log.append(f"{time.strftime('%H:%M:%S')}  {message}")
