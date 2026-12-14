@@ -11,6 +11,7 @@ import mss
 import numpy as np
 from PIL import Image, ImageQt
 from rapidocr import RapidOCR
+from ocr_stability import OCRStabilityTracker
 from decision_engine import build_town_review, format_town_review
 from town_state import update_town_state, format_town_state
 from construction_queue import format_construction_queue, update_construction_queue
@@ -611,6 +612,7 @@ class OCRWorker(QThread):
         self._frame_lock = threading.Lock()
         self._analyze_now = threading.Event()
         self._manual_tooltip_scan = threading.Event()
+        self.stability_tracker = OCRStabilityTracker(window_size=5, stable_min_scans=3)
 
     def set_frame(self, frame):
         with self._frame_lock:
@@ -869,6 +871,10 @@ class OCRWorker(QThread):
                 image = frame.copy()
                 image.thumbnail(OCR_MAX_SIZE, Image.Resampling.LANCZOS)
                 result = engine(np.asarray(image))
+                stability_report = self.stability_tracker.observe(
+                    getattr(result, "txts", None) or [],
+                    getattr(result, "scores", None),
+                )
                 if manual_tooltip_scan:
                     try:
                         calibration = load_cursor_calibration(CURSOR_CALIBRATION_FILE)
@@ -945,7 +951,8 @@ class OCRWorker(QThread):
                         f"Last scan: {time.strftime('%H:%M:%S')} — "
                         f"{len(lines)} text items detected\n"
                         "Coordinates refer to the resized analysis image. "
-                        "Text is raw OCR, not yet interpreted as game data.\n\n"
+                        "Text is raw OCR, not yet interpreted as game data.\n"
+                        + stability_report + "\n\n"
                     )
                     self.text_ready.emit(header + "\n".join(lines[:100]))
                 else:

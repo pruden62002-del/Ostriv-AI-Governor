@@ -101,3 +101,6 @@ Manual tooltip-area scans are compared against the shipped knowledge base using 
 ### Tooltip knowledge-match audit
 
 Manual calibrated-region scans now append direct label-overlap matches to `knowledge_match_audit.jsonl` in the local app-data folder. Each record preserves the observed OCR text, matched knowledge-base ID, source, version scope, evidence type, confidence, timestamp, and an explicit `unverified_candidate` status. The audit is included in diagnostic exports. It does not change the shared knowledge base, verify that nearby text is a tooltip, or infer a game mechanic.
+
+### OCR temporal consistency
+The OCR panel now compares normalized text labels across a rolling five-scan window. Labels repeated in at least three separate scans are marked as recurring; labels seen only in the current window are marked as new. Duplicate detections within one scan count once. This helps distinguish persistent interface text from one-frame OCR noise, but recurrence does not prove that a reading is correct or identify its game meaning. The tracker is in-memory and resets when the app restarts.
