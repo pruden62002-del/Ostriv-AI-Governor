@@ -876,9 +876,9 @@ class OCRWorker(QThread):
                             try:
                                 knowledge = load_knowledge_base(KNOWLEDGE_BASE_FILE)
                                 candidates = match_observed_tokens(nearby, knowledge)
-                                display += "\\n\\n" + format_knowledge_matches(candidates)
+                                display += "\n\n" + format_knowledge_matches(candidates)
                             except (OSError, ValueError, json.JSONDecodeError) as knowledge_error:
-                                display += f"\\n\\nKNOWLEDGE REFERENCES: unavailable ({knowledge_error})"
+                                display += f"\n\nKNOWLEDGE REFERENCES: unavailable ({knowledge_error})"
                             self.tooltip_observation_ready.emit(display)
                         else:
                             self.tooltip_observation_ready.emit("TOOLTIP AREA: no calibration saved. Hover over a target and press F9 first.")
