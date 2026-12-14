@@ -57,7 +57,7 @@ class EventRecognitionTests(unittest.TestCase):
 class LearningQueueTests(unittest.TestCase):
     def test_repeated_high_confidence_text_is_queued_without_claiming_meaning(self):
         class PositionedOCRResult:
-            txts = ["Building is full", "abc", "Low confidence label"]
+            txts = ["Building is full", "42", "Low confidence label"]
             scores = [0.91, 0.99, 0.40]
             boxes = [
                 [[10, 20], [110, 20], [110, 40], [10, 40]],
@@ -76,7 +76,7 @@ class LearningQueueTests(unittest.TestCase):
             self.assertEqual(second[0]["scans_seen"], 2)
             self.assertEqual(second[0]["x"], 60)
             self.assertEqual(second[0]["y"], 30)
-            self.assertIn("unverified game concepts", app.format_learning_queue(second))
+            self.assertIn("not understood game concepts", app.format_learning_queue(second))
             self.assertEqual(json.loads(queue_path.read_text(encoding="utf-8"))[0]["scans_seen"], 2)
 
 
