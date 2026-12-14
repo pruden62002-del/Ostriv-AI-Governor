@@ -143,5 +143,51 @@ class EventHistoryTests(unittest.TestCase):
             self.assertEqual(json.loads(history_path.read_text(encoding="utf-8"))[0]["scans_seen"], 2)
 
 
+
+class LearningNotebookTests(unittest.TestCase):
+    def test_answer_saved_as_unverified_local_note(self):
+        with tempfile.TemporaryDirectory() as folder:
+            target = Path(folder) / "answers.jsonl"
+            with patch.object(app, "LEARNING_ANSWERS_FILE", target):
+                record = app.save_learning_answer("What does this icon mean?", "It indicates a paused project.")
+            self.assertEqual(record["status"], "player_note_unverified")
+            saved = json.loads(target.read_text(encoding="utf-8").strip())
+            self.assertEqual(saved["answer"], "It indicates a paused project.")
+            self.assertEqual(saved["question"], "What does this icon mean?")
+
+    def test_empty_learning_answer_is_rejected(self):
+        with self.assertRaises(ValueError):
+            app.save_learning_answer("", "Some explanation")
+
+    def test_review_queue_filters_hud_noise_and_one_off_text(self):
+        queue = [
+            {"text": "Alpha 5", "status": "unverified", "scans_seen": 40, "confidence": 1.0},
+            {"text": "Town hall", "status": "unverified", "scans_seen": 15, "confidence": 1.0},
+            {"text": "No usable carts for delivery", "status": "unverified", "scans_seen": 4, "confidence": 0.98},
+            {"text": "One-off label", "status": "unverified", "scans_seen": 1, "confidence": 0.99},
+        ]
+        report = app.format_learning_queue(queue)
+        self.assertIn("No usable carts for delivery", report)
+        self.assertNotIn("Alpha 5", report)
+        self.assertNotIn("Town hall", report)
+        self.assertNotIn("One-off label", report)
+
+    def test_counter_decrease_is_reported_as_possible_reset(self):
+        with tempfile.TemporaryDirectory() as folder:
+            target = Path(folder) / "resource_trends.json"
+            baseline = [{"resource": "Orchard produce", "values": {
+                "Stored": 0, "Produced": None, "Imported": None, "Bought": None,
+                "Spent": 0, "Exported": 1, "Sold": None, "Perished": None,
+            }}]
+            changed = [{"resource": "Orchard produce", "values": {
+                "Stored": 0, "Produced": None, "Imported": None, "Bought": None,
+                "Spent": 0, "Exported": 0, "Sold": None, "Perished": None,
+            }}]
+            with patch.object(app, "RESOURCE_TREND_FILE", target):
+                app.analyze_resource_trends(baseline)
+                report = app.analyze_resource_trends(changed)
+            self.assertIn("COUNTER DECREASES / POSSIBLE RESETS", report)
+            self.assertIn("orchard produce exported: 1 -> 0", report)
+
 if __name__ == "__main__":
     unittest.main()
