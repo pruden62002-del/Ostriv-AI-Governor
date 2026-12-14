@@ -96,3 +96,8 @@ After saving a cursor position with F9, press F10 to OCR the latest captured fra
 ### Verified knowledge reference suggestions
 
 Manual tooltip-area scans are compared against the shipped knowledge base using direct normalized label overlap only. Matching entries are displayed with their source, evidence type, confidence, and version scope. These are candidate references, not proof that the nearby OCR came from that UI element; proximity and text overlap never create or promote a new game mechanic.
+
+
+### Tooltip knowledge-match audit
+
+Manual calibrated-region scans now append direct label-overlap matches to `knowledge_match_audit.jsonl` in the local app-data folder. Each record preserves the observed OCR text, matched knowledge-base ID, source, version scope, evidence type, confidence, timestamp, and an explicit `unverified_candidate` status. The audit is included in diagnostic exports. It does not change the shared knowledge base, verify that nearby text is a tooltip, or infer a game mechanic.

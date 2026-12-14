@@ -18,7 +18,7 @@ from pynput import keyboard
 from pynput.mouse import Controller as MouseController
 from cursor_calibration import format_cursor_calibration, load_cursor_calibration, save_cursor_calibration
 from tooltip_observations import extract_near_cursor, append_tooltip_observation, format_tooltip_observation
-from knowledge_matcher import load_knowledge_base, match_observed_tokens, format_knowledge_matches
+from knowledge_matcher import load_knowledge_base, match_observed_tokens, format_knowledge_matches, append_knowledge_match_audit
 from PySide6.QtCore import Qt, QThread, Signal, QObject
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import (
@@ -38,7 +38,7 @@ LEARNING_QUEUE_FILE = APP_DATA_DIR / "learning_queue.json"
 TOWN_STATE_FILE = APP_DATA_DIR / "town_state.json"
 CONSTRUCTION_QUEUE_FILE = APP_DATA_DIR / "construction_queue.json"
 CURSOR_CALIBRATION_FILE = APP_DATA_DIR / "cursor_calibration.json"
-TOOLTIP_OBSERVATIONS_FILE = APP_DATA_DIR / "tooltip_observations.jsonl"
+TOOLTIP_OBSERVATIONS_FILE = APP_DATA_DIR / "tooltip_observations.jsonl"\nKNOWLEDGE_MATCH_AUDIT_FILE = APP_DATA_DIR / "knowledge_match_audit.jsonl"
 KNOWLEDGE_BASE_FILE = Path(getattr(sys, "_MEIPASS", APP_DIR)) / "knowledge_base.json"
 APP_DATA_DIR.mkdir(parents=True, exist_ok=True)
 SCREENSHOT_DIR.mkdir(parents=True, exist_ok=True)
@@ -120,7 +120,7 @@ RESOURCE_TREND_FILE = APP_DATA_DIR / "resource_trends.json"
 
 DIAGNOSTIC_FILES = (
     "town_state.json", "resource_trends.json", "event_history.json",
-    "learning_queue.json", "learning_answers.jsonl", "observations.jsonl",
+    "learning_queue.json", "learning_answers.jsonl", "observations.jsonl",\n    "tooltip_observations.jsonl", "knowledge_match_audit.jsonl",
 )
 
 

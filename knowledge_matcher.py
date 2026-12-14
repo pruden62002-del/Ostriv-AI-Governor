@@ -69,3 +69,34 @@ def format_knowledge_matches(matches):
         if item.get("source_title"):
             lines.append(f"  Source: {item['source_title']} {item.get('source_url') or ''}".rstrip())
     return "\n".join(lines)
+
+
+def append_knowledge_match_audit(path, matches, observed_at=None):
+    """Append sourced candidate matches for later review; never changes the shared KB."""
+    from datetime import datetime
+    path = Path(path)
+    candidates = list(matches or [])
+    if not candidates:
+        return 0
+    path.parent.mkdir(parents=True, exist_ok=True)
+    timestamp = observed_at or datetime.now().astimezone().isoformat(timespec="seconds")
+    count = 0
+    with path.open("a", encoding="utf-8") as target:
+        for item in candidates[:100]:
+            record = {
+                "observed_at": timestamp,
+                "status": "unverified_candidate",
+                "knowledge_id": item.get("knowledge_id"),
+                "section": item.get("section"),
+                "matched_label": item.get("matched_label"),
+                "observed_text": item.get("observed_text"),
+                "match_type": item.get("match_type", "direct_label_overlap_candidate"),
+                "source_title": item.get("source_title"),
+                "source_url": item.get("source_url"),
+                "version_scope": item.get("version_scope"),
+                "evidence_type": item.get("evidence_type"),
+                "confidence": item.get("confidence"),
+            }
+            target.write(json.dumps(record, ensure_ascii=False) + "\\n")
+            count += 1
+    return count
