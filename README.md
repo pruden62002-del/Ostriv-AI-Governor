@@ -86,3 +86,8 @@ Press **F9** while the pointer is over a game element whose tooltip you want the
 ### Manual tooltip scan
 
 After hovering over a calibrated game element long enough for its tooltip to appear, press **F10** or click **Scan tooltip now**. The Governor immediately OCR-scans its latest captured screen frame using the normal offline pipeline. The pointer is not moved and no click is sent. The scan may still miss a tooltip if it has not appeared yet or is obscured; calibration currently records a position but does not automatically target or crop around it.
+
+
+### Tooltip-area OCR observations
+
+After saving a cursor position with F9, press F10 to OCR the latest captured frame and retain readable tokens within a 520×340-pixel neighborhood around that screen position. Coordinates are mapped from the downscaled OCR image back to the original display. Results are saved locally in `tooltip_observations.jsonl` and shown as **unverified nearby OCR**. Proximity does not prove that text belongs to a tooltip; no mechanic is inferred or promoted to shared knowledge. No mouse movement or click occurs.

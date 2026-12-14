@@ -17,6 +17,7 @@ from construction_queue import format_construction_queue, update_construction_qu
 from pynput import keyboard
 from pynput.mouse import Controller as MouseController
 from cursor_calibration import format_cursor_calibration, load_cursor_calibration, save_cursor_calibration
+from tooltip_observations import extract_near_cursor, append_tooltip_observation, format_tooltip_observation
 from PySide6.QtCore import Qt, QThread, Signal, QObject
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import (
@@ -36,6 +37,7 @@ LEARNING_QUEUE_FILE = APP_DATA_DIR / "learning_queue.json"
 TOWN_STATE_FILE = APP_DATA_DIR / "town_state.json"
 CONSTRUCTION_QUEUE_FILE = APP_DATA_DIR / "construction_queue.json"
 CURSOR_CALIBRATION_FILE = APP_DATA_DIR / "cursor_calibration.json"
+TOOLTIP_OBSERVATIONS_FILE = APP_DATA_DIR / "tooltip_observations.jsonl"
 KNOWLEDGE_BASE_FILE = Path(getattr(sys, "_MEIPASS", APP_DIR)) / "knowledge_base.json"
 APP_DATA_DIR.mkdir(parents=True, exist_ok=True)
 SCREENSHOT_DIR.mkdir(parents=True, exist_ok=True)
@@ -597,18 +599,24 @@ class OCRWorker(QThread):
     event_history_ready = Signal(str)
     learning_queue_ready = Signal(str)
     town_state_ready = Signal(str)
+    tooltip_observation_ready = Signal(str)
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self._frame = None
         self._frame_lock = threading.Lock()
         self._analyze_now = threading.Event()
+        self._manual_tooltip_scan = threading.Event()
 
     def set_frame(self, frame):
         with self._frame_lock:
             self._frame = frame
 
     def request_analysis(self):
+        self._analyze_now.set()
+
+    def request_tooltip_scan(self):
+        self._manual_tooltip_scan.set()
         self._analyze_now.set()
 
     @staticmethod
@@ -842,6 +850,8 @@ class OCRWorker(QThread):
         while not self.isInterruptionRequested():
             self._analyze_now.wait(OCR_INTERVAL_SECONDS)
             self._analyze_now.clear()
+            manual_tooltip_scan = self._manual_tooltip_scan.is_set()
+            self._manual_tooltip_scan.clear()
             if self.isInterruptionRequested():
                 break
 
@@ -855,6 +865,17 @@ class OCRWorker(QThread):
                 image = frame.copy()
                 image.thumbnail(OCR_MAX_SIZE, Image.Resampling.LANCZOS)
                 result = engine(np.asarray(image))
+                if manual_tooltip_scan:
+                    try:
+                        calibration = load_cursor_calibration(CURSOR_CALIBRATION_FILE)
+                        if calibration:
+                            nearby = extract_near_cursor(result, calibration, frame.size, image.size)
+                            record = append_tooltip_observation(TOOLTIP_OBSERVATIONS_FILE, calibration, nearby)
+                            self.tooltip_observation_ready.emit(format_tooltip_observation(record))
+                        else:
+                            self.tooltip_observation_ready.emit("TOOLTIP AREA: no calibration saved. Hover over a target and press F9 first.")
+                    except (OSError, ValueError) as exc:
+                        self.error_ready.emit(f"Tooltip-area observation could not be saved: {exc}")
                 hud_text = self.extract_ostriv_hud(result)
                 trade_text = self.extract_ostriv_trade(result)
                 resources_text = self.extract_ostriv_resources(result)
@@ -980,6 +1001,10 @@ class GovernorWindow(QMainWindow):
         self.construction_queue = QTextEdit()
         self.construction_queue.setReadOnly(True)
         self.construction_queue.setMaximumHeight(150)
+        self.tooltip_observation = QTextEdit()
+        self.tooltip_observation.setReadOnly(True)
+        self.tooltip_observation.setMaximumHeight(150)
+        self.tooltip_observation.setPlainText('TOOLTIP AREA: no manual scan recorded.')
         self.cursor_calibration_status = QLabel("Tooltip calibration: not set — hover over a tooltip target and press F9")
         self.cursor_calibration_status.setWordWrap(True)
         try:
@@ -1058,6 +1083,8 @@ class GovernorWindow(QMainWindow):
         layout.addWidget(self.construction_queue)
         layout.addWidget(QLabel("Tooltip cursor calibration (F9 — records position only)"))
         layout.addWidget(self.cursor_calibration_status)
+        layout.addWidget(QLabel('Manual tooltip-area OCR (unverified)'))
+        layout.addWidget(self.tooltip_observation)
         layout.addWidget(QLabel("Recognized Ostriv trade information"))
         layout.addWidget(self.trade_state)
         layout.addWidget(QLabel("Recognized Ostriv resource table"))
@@ -1101,6 +1128,7 @@ class GovernorWindow(QMainWindow):
         self.ocr_worker.event_history_ready.connect(self.event_history.setPlainText)
         self.ocr_worker.learning_queue_ready.connect(self.learning_queue.setPlainText)
         self.ocr_worker.town_state_ready.connect(self.town_state.setPlainText)
+        self.ocr_worker.tooltip_observation_ready.connect(self.tooltip_observation.setPlainText)
         self.ocr_worker.status_ready.connect(self.ocr_status.setText)
         self.ocr_worker.error_ready.connect(self.on_ocr_error)
         self.ocr_worker.start()
@@ -1179,8 +1207,8 @@ class GovernorWindow(QMainWindow):
             self.write_log("Tooltip scan unavailable: no screen frame has been captured.")
             return
         self.ocr_worker.set_frame(self.latest_frame)
-        self.ocr_worker.request_analysis()
-        self.ocr_status.setText("Manual tooltip scan requested — current screen only")
+        self.ocr_worker.request_tooltip_scan()
+        self.ocr_status.setText("Manual tooltip-area OCR requested — calibrated region only")
         self.write_log("Manual OCR scan requested. Keep the pointer over the tooltip; no cursor movement or click was performed.")
 
     def calibrate_cursor_position(self):
