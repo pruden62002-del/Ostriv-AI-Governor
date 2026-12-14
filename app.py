@@ -165,6 +165,22 @@ def analyze_resource_trends(snapshot, hud_text=""):
         if old_key and new_key and new_key < old_key:
             previous = {}
 
+        # A shorter list can mean the player changed resource category or OCR
+        # only captured the visible portion of a scrolled table. Do not let a
+        # strict subset erase the last complete baseline.
+        if previous:
+            previous_names = set(previous)
+            current_names = set(current)
+            if current_names and current_names < previous_names:
+                missing = sorted(previous_names - current_names)
+                return (
+                    "RESOURCE TRENDS: partial resource list detected; previous "
+                    "baseline preserved. The current scan contains "
+                    f"{len(current_names)} of {len(previous_names)} previously "
+                    f"observed resources. Missing examples: {', '.join(missing[:6])}. "
+                    "Show the full Resources list for a complete comparison."
+                )
+
         if not previous:
             RESOURCE_TREND_FILE.parent.mkdir(parents=True, exist_ok=True)
             with RESOURCE_TREND_FILE.open("w", encoding="utf-8") as target:
