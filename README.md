@@ -68,3 +68,8 @@ The persistent snapshot separates recognized workforce-related warnings (worker 
 ## Diagnostic export
 
 Use **Export diagnostics…** to create a ZIP containing available town-state, resource-trend, event-history, learning-queue, learning-notebook, and OCR observation files. Screenshots, game saves, executables, and configuration secrets are excluded. OCR observations and town snapshots may still contain in-game settlement information; review the ZIP before sharing it. Export is local and does not upload anything.
+
+
+### Construction queue observation model
+
+The app now has a conservative data model for future construction-queue recognition. It distinguishes active, paused, and unclassified rows, retains the last complete view when a later scan is empty or ambiguous, and records observation freshness and optional OCR confidence. This is groundwork only: no uncalibrated screen positions or guessed OCR phrases are used, and the live app does not yet populate this model from the game. It never resumes projects.
