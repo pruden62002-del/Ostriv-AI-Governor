@@ -68,10 +68,23 @@ def update_town_state(path, hud_text="", trade_text="", resource_snapshot=None,
     state.setdefault("game", "Ostriv")
     state.setdefault("fields", {})
     fields = state["fields"]
+    state.setdefault("changes", [])
     hud = parse_hud_fields(hud_text)
     for key, value in hud.items():
-        if value is not None:
-            fields[key] = {"value": value, "observed_at": now, "source": "top_hud_ocr"}
+        if value is None:
+            continue
+        previous = fields.get(key, {}).get("value")
+        if previous is not None and previous != value:
+            change = {
+                "field": key, "from": previous, "to": value,
+                "observed_at": now,
+                "game_date": hud.get("game_date") or fields.get("game_date", {}).get("value"),
+            }
+            if isinstance(previous, (int, float)) and isinstance(value, (int, float)):
+                change["delta"] = value - previous
+            state["changes"].append(change)
+        fields[key] = {"value": value, "observed_at": now, "source": "top_hud_ocr"}
+    state["changes"] = state["changes"][-100:]
 
     if trade_text and "not detected" not in trade_text.lower():
         state["trade"] = {"summary": str(trade_text)[:2000], "observed_at": now}
@@ -121,6 +134,7 @@ def format_town_state(state):
     resources = state.get("resources", {})
     events = state.get("events", {})
     trade = state.get("trade", {})
+    changes = state.get("changes", [])
     lines = [
         "PERSISTENT TOWN STATE — observed data only",
         f"Game date: {show('game_date')}",
@@ -134,4 +148,16 @@ def format_town_state(state):
         f"Last scan: {state.get('last_scan_at') or 'never'}",
         "Missing fields are unknown, not zero. This snapshot does not control the game.",
     ]
+    if changes:
+        lines.append("RECENT HUD CHANGES:")
+        for item in changes[-5:]:
+            delta = item.get("delta")
+            if isinstance(delta, (int, float)):
+                delta_text = f" ({delta:+,})" if isinstance(delta, int) else f" ({delta:+,.2f})"
+            else:
+                delta_text = ""
+            lines.append(f"- {item.get('field')}: {item.get('from')} -> {item.get('to')}{delta_text}")
+    else:
+        lines.append("Recent HUD changes: waiting for a second distinct observation.")
+    lines.append("Missing fields are unknown, not zero. Changes are scan-to-scan observations, not rates. This snapshot does not control the game.")
     return "\n".join(lines)
