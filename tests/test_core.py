@@ -52,6 +52,22 @@ class ResourceTrendTests(unittest.TestCase):
             self.assertEqual(json.loads(trend_path.read_text(encoding="utf-8")), saved)
 
 
+    def test_partial_resource_list_does_not_replace_full_baseline(self):
+        with tempfile.TemporaryDirectory() as folder:
+            trend_path = Path(folder) / "resource_trends.json"
+            columns = {"Stored": 500, "Produced": 100, "Imported": None, "Bought": None,
+                       "Spent": 20, "Exported": None, "Sold": None, "Perished": None}
+            saved = {"game_date": "October 1740", "resources": {
+                "Brick": dict(columns), "Timber": dict(columns), "Stone": dict(columns)
+            }}
+            trend_path.write_text(json.dumps(saved), encoding="utf-8")
+            partial = [{"resource": "Brick", "values": dict(columns)}]
+            with patch.object(app, "RESOURCE_TREND_FILE", trend_path):
+                report = app.analyze_resource_trends(partial, "IN-GAME DATE: October 1740")
+            self.assertIn("partial resource list detected", report)
+            self.assertIn("previous baseline preserved", report)
+            self.assertEqual(json.loads(trend_path.read_text(encoding="utf-8")), saved)
+
     def test_resource_trends_compare_all_cumulative_counters_without_claiming_rates(self):
         with tempfile.TemporaryDirectory() as folder:
             trend_path = Path(folder) / "resource_trends.json"
