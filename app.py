@@ -540,6 +540,7 @@ OCR_MAX_SIZE = (1600, 900)
 class HotkeyBridge(QObject):
     freeze_requested = Signal()
     calibration_requested = Signal()
+    tooltip_scan_requested = Signal()
 
 
 class CaptureWorker(QThread):
@@ -933,6 +934,7 @@ class GovernorWindow(QMainWindow):
         self.bridge = HotkeyBridge()
         self.bridge.freeze_requested.connect(self.freeze_frame)
         self.bridge.calibration_requested.connect(self.calibrate_cursor_position)
+        self.bridge.tooltip_scan_requested.connect(self.scan_tooltip_now)
 
         self.preview = QLabel("Waiting for screen capture…")
         self.preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -1030,6 +1032,8 @@ class GovernorWindow(QMainWindow):
         self.save_button = QPushButton("Save full-resolution screenshot…")
         self.save_button.clicked.connect(self.save_frame)
         self.export_button = QPushButton("Export diagnostics…")
+        self.tooltip_scan_button = QPushButton("Scan tooltip now (F10)")
+        self.tooltip_scan_button.clicked.connect(self.scan_tooltip_now)
         self.export_button.clicked.connect(self.export_diagnostics)
 
         buttons = QHBoxLayout()
@@ -1038,6 +1042,7 @@ class GovernorWindow(QMainWindow):
         buttons.addWidget(self.analyze_button)
         buttons.addWidget(self.save_button)
         buttons.addWidget(self.export_button)
+        buttons.addWidget(self.tooltip_scan_button)
 
         layout = QVBoxLayout()
         layout.addWidget(self.status)
@@ -1164,8 +1169,19 @@ class GovernorWindow(QMainWindow):
                 self.bridge.freeze_requested.emit()
             elif key == keyboard.Key.f9:
                 self.bridge.calibration_requested.emit()
+            elif key == keyboard.Key.f10:
+                self.bridge.tooltip_scan_requested.emit()
         except Exception:
             pass
+
+    def scan_tooltip_now(self):
+        if self.latest_frame is None:
+            self.write_log("Tooltip scan unavailable: no screen frame has been captured.")
+            return
+        self.ocr_worker.set_frame(self.latest_frame)
+        self.ocr_worker.request_analysis()
+        self.ocr_status.setText("Manual tooltip scan requested — current screen only")
+        self.write_log("Manual OCR scan requested. Keep the pointer over the tooltip; no cursor movement or click was performed.")
 
     def calibrate_cursor_position(self):
         try:

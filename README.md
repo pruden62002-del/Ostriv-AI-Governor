@@ -81,3 +81,8 @@ The dashboard includes a construction-queue status panel. Until a calibrated que
 ### User-driven tooltip cursor calibration
 
 Press **F9** while the pointer is over a game element whose tooltip you want the Governor to inspect later. The app records the current screen coordinates and timestamp in its local data folder. It does not move or click the pointer and does not trigger a tooltip scan. This is calibration groundwork only; automatic tooltip observation is not enabled.
+
+
+### Manual tooltip scan
+
+After hovering over a calibrated game element long enough for its tooltip to appear, press **F10** or click **Scan tooltip now**. The Governor immediately OCR-scans its latest captured screen frame using the normal offline pipeline. The pointer is not moved and no click is sent. The scan may still miss a tooltip if it has not appeared yet or is obscured; calibration currently records a position but does not automatically target or crop around it.
