@@ -10,6 +10,7 @@ import mss
 import numpy as np
 from PIL import Image, ImageQt
 from rapidocr import RapidOCR
+from decision_engine import build_town_review, format_town_review
 from pynput import keyboard
 from PySide6.QtCore import Qt, QThread, Signal, QObject
 from PySide6.QtGui import QPixmap
@@ -256,6 +257,8 @@ def build_decision_brief(events, resource_snapshot, resource_trends):
         if settlements:
             lines.append("Messenger settlement: " + ", ".join(settlements))
     lines.append("This is a prioritized observation summary, not an instruction to change the town.")
+    structured_review = build_town_review(events, resource_snapshot)
+    lines.extend(["", format_town_review(structured_review)])
     return "\n".join(lines)
 
 
