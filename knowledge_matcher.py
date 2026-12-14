@@ -97,6 +97,6 @@ def append_knowledge_match_audit(path, matches, observed_at=None):
                 "evidence_type": item.get("evidence_type"),
                 "confidence": item.get("confidence"),
             }
-            target.write(json.dumps(record, ensure_ascii=False) + "\\n")
+            target.write(json.dumps(record, ensure_ascii=False) + "\n")
             count += 1
     return count

@@ -878,7 +878,7 @@ class OCRWorker(QThread):
                                 candidates = match_observed_tokens(nearby, knowledge)
                                 audited = append_knowledge_match_audit(KNOWLEDGE_MATCH_AUDIT_FILE, candidates)
                                 if audited:
-                                    display += f"\\n\\nAUDIT: saved {audited} unverified candidate match(es) locally."
+                                    display += f"\n\nAUDIT: saved {audited} unverified candidate match(es) locally."
                                 display += "\n\n" + format_knowledge_matches(candidates)
                             except (OSError, ValueError, json.JSONDecodeError) as knowledge_error:
                                 display += f"\n\nKNOWLEDGE REFERENCES: unavailable ({knowledge_error})"
