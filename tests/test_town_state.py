@@ -102,6 +102,31 @@ class TownStateTests(unittest.TestCase):
         self.assertIn("Resource rows: 4 [AGING, 15m ago]", report)
         self.assertIn("Current detected events: 0 [NEVER OBSERVED]", report)
 
+    def test_operations_snapshot_separates_workforce_and_construction_signals(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "town_state.json"
+            events = [
+                {"category": "WORKER SHORTAGE", "severity": "ATTENTION", "text": "Not enough workers"},
+                {"category": "ILLNESS", "severity": "URGENT", "text": "Worker has the flu"},
+                {"category": "CONSTRUCTION", "severity": "INFO", "text": "Building completed"},
+                {"category": "MESSENGER ARRIVAL", "severity": "INFO", "text": "Messenger from X is visiting now"},
+            ]
+            state = update_town_state(path, events=events, observed_at="t1")
+            self.assertEqual(len(state["operations"]["workforce_signals"]), 2)
+            self.assertEqual(len(state["operations"]["construction_signals"]), 1)
+            self.assertEqual(state["operations"]["construction_signals"][0]["text"], "Building completed")
+            self.assertIn("not proof of no issue", state["operations"]["coverage"])
+
+    def test_empty_operational_scan_is_not_claimed_as_healthy(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "town_state.json"
+            state = update_town_state(path, events=[], observed_at="t1")
+            self.assertEqual(state["operations"]["workforce_signals"], [])
+            self.assertEqual(state["operations"]["construction_signals"], [])
+            report = format_town_state(state)
+            self.assertIn("Workforce signals: 0", report)
+            self.assertIn("not proof of no issue", report)
+
     def test_empty_values_are_not_reported_as_zero(self):
         state = {"fields": {}, "resources": {}, "events": {}, "trade": {}}
         report = format_town_state(state)

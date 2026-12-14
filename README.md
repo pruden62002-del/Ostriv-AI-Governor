@@ -58,3 +58,8 @@ The town snapshot also records scan-to-scan changes in population and treasury w
 ### Observation freshness
 
 The persistent town snapshot labels each observation as fresh (up to 5 minutes), aging (over 5 and up to 30 minutes), stale (over 30 minutes), or never observed. These labels describe the age of the last successful OCR observation, not whether the underlying game value is correct or whether the game itself has changed. The displayed age is recalculated whenever the town snapshot panel is refreshed.
+
+
+### Workforce and construction signal tracking
+
+The persistent snapshot separates recognized workforce-related warnings (worker shortage, illness, death, and delivery-cart shortage) from explicit construction-completion messages. It stores only phrases detected in the current OCR scan and timestamps that scan. An empty signal list does not mean the workforce is healthy or the construction queue is empty. The app still does not read active/paused queue rows reliably, and it does not automatically resume paused projects.

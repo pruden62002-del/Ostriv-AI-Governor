@@ -109,6 +109,24 @@ def update_town_state(path, hud_text="", trade_text="", resource_snapshot=None,
                               "source": "not_yet_observed"}
 
     if events is not None:
+        workforce_categories = {"WORKER SHORTAGE", "ILLNESS", "DEATH", "DELIVERY CART SHORTAGE"}
+        construction_categories = {"CONSTRUCTION"}
+        workforce = [item for item in events if item.get("category") in workforce_categories]
+        construction = [item for item in events if item.get("category") in construction_categories]
+        state["operations"] = {
+            "observed_at": now,
+            "workforce_signals": [
+                {"category": item.get("category"), "severity": item.get("severity", "INFO"),
+                 "text": str(item.get("text", ""))[:180]}
+                for item in workforce[:20]
+            ],
+            "construction_signals": [
+                {"category": item.get("category"), "severity": item.get("severity", "INFO"),
+                 "text": str(item.get("text", ""))[:180]}
+                for item in construction[:20]
+            ],
+            "coverage": "Only recognized visible OCR phrases are included; no signal detected is not proof of no issue.",
+        }
         state["events"] = {
             "items": [
                 {"category": item.get("category", "UNKNOWN"),
@@ -120,6 +138,10 @@ def update_town_state(path, hud_text="", trade_text="", resource_snapshot=None,
         }
     else:
         state.setdefault("events", {"items": [], "observed_at": None})
+        state.setdefault("operations", {
+            "observed_at": None, "workforce_signals": [], "construction_signals": [],
+            "coverage": "No operational scan has been recorded.",
+        })
 
     state["last_scan_at"] = now
     _atomic_json_write(path, state)
@@ -161,6 +183,9 @@ def format_town_state(state, now=None):
     events = state.get("events", {})
     trade = state.get("trade", {})
     changes = state.get("changes", [])
+    operations = state.get("operations", {})
+    workforce_signals = operations.get("workforce_signals", [])
+    construction_signals = operations.get("construction_signals", [])
     lines = [
         "PERSISTENT TOWN STATE — observed data only",
         f"Game date: {show('game_date')}",
@@ -174,7 +199,17 @@ def format_town_state(state, now=None):
         f"[{_freshness(events.get('observed_at'), now)}]",
         f"Last scan: {state.get('last_scan_at') or 'never'} "
         f"[{_freshness(state.get('last_scan_at'), now)}]",
+        f"Workforce signals: {len(workforce_signals)} "
+        f"[{_freshness(operations.get('observed_at'), now)}]",
+        f"Construction completion signals: {len(construction_signals)} "
+        f"[{_freshness(operations.get('observed_at'), now)}]",
     ]
+    for item in workforce_signals[:5]:
+        lines.append(f"- WORKFORCE [{item.get('severity')}]: {item.get('text')}")
+    for item in construction_signals[:5]:
+        lines.append(f"- CONSTRUCTION [{item.get('severity')}]: {item.get('text')}")
+    if operations.get("coverage"):
+        lines.append(operations["coverage"])
     if changes:
         lines.append("RECENT HUD CHANGES:")
         for item in changes[-5:]:
