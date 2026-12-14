@@ -44,3 +44,7 @@ The structured review engine is implemented in `decision_engine.py` and is cover
 2. Validate trade-screen parsing and identify food, wood, other resources, building status, and alerts. Construction queue state must distinguish active projects from paused queued projects.
 3. Track stock levels and changes in cumulative production/trade/consumption counters between observations; these are deltas, not rates unless elapsed in-game time is known. Aggregate category totals must be kept separate from individual goods.
 4. Add a decision engine, then carefully verified game controls.
+
+## Persistent town state
+
+The app maintains a local `town_state.json` snapshot with observed game date, population, treasury, resource rows, trade-panel status, and detected events. Fields retain their last-observed timestamps. Missing OCR values remain unknown, and incomplete resource scans do not replace the last valid resource snapshot. This is observation and history only; it does not control Ostriv.
