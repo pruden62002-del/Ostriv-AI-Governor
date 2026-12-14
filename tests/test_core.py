@@ -42,7 +42,7 @@ class ResourceTrendTests(unittest.TestCase):
             trend_path = Path(folder) / "resource_trends.json"
             first = [{"resource": "Brick", "values": {
                 "Stored": 6540, "Produced": 4000, "Imported": None, "Bought": None,
-                "Spent": None, "Exported": None, "Sold": None, "Perished": None,
+                "Spent": 0, "Exported": None, "Sold": None, "Perished": None,
             }}]
             second = [{"resource": "Brick", "values": {
                 "Stored": 5420, "Produced": 4000, "Imported": None, "Bought": None,
