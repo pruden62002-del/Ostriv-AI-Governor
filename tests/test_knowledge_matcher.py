@@ -1,4 +1,7 @@
 import unittest
+import json
+import tempfile
+from pathlib import Path
 from knowledge_matcher import match_observed_tokens, format_knowledge_matches, append_knowledge_match_audit
 
 class KnowledgeMatcherTests(unittest.TestCase):

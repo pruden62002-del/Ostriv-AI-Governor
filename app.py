@@ -38,7 +38,8 @@ LEARNING_QUEUE_FILE = APP_DATA_DIR / "learning_queue.json"
 TOWN_STATE_FILE = APP_DATA_DIR / "town_state.json"
 CONSTRUCTION_QUEUE_FILE = APP_DATA_DIR / "construction_queue.json"
 CURSOR_CALIBRATION_FILE = APP_DATA_DIR / "cursor_calibration.json"
-TOOLTIP_OBSERVATIONS_FILE = APP_DATA_DIR / "tooltip_observations.jsonl"\nKNOWLEDGE_MATCH_AUDIT_FILE = APP_DATA_DIR / "knowledge_match_audit.jsonl"
+TOOLTIP_OBSERVATIONS_FILE = APP_DATA_DIR / "tooltip_observations.jsonl"
+KNOWLEDGE_MATCH_AUDIT_FILE = APP_DATA_DIR / "knowledge_match_audit.jsonl"
 KNOWLEDGE_BASE_FILE = Path(getattr(sys, "_MEIPASS", APP_DIR)) / "knowledge_base.json"
 APP_DATA_DIR.mkdir(parents=True, exist_ok=True)
 SCREENSHOT_DIR.mkdir(parents=True, exist_ok=True)
