@@ -35,6 +35,17 @@
       "source_url": "https://ostrivgame.com/home/",
       "source_date": null,
       "version_scope": "General Alpha description; exact content can change between updates"
+    },
+    {
+      "id": "version-alpha5-hotfix68-001",
+      "topic": "game_version",
+      "statement": "Alpha 5 patch 9 hotfix 68 fixed a gardening regression introduced by the preceding update.",
+      "evidence_type": "official_patch_notes",
+      "confidence": "high",
+      "source_title": "Ostriv official update history — Alpha 5 patch 9 hotfix 68",
+      "source_url": "https://ostrivgame.com/en/",
+      "source_date": "2026-11-28",
+      "version_scope": "Documented for Alpha 5 patch 9 hotfix 68; do not infer additional gardening mechanics from this fix note."
     }
   ],
   "ui_elements": [
