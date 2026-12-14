@@ -144,6 +144,16 @@ class EventHistoryTests(unittest.TestCase):
 
 
 
+    def test_shipped_knowledge_entries_have_unique_ids_and_sources(self):
+        path = Path(__file__).resolve().parents[1] / "knowledge_base.json"
+        bundle = json.loads(path.read_text(encoding="utf-8"))
+        self.assertEqual(bundle["game"], "Ostriv")
+        entries = bundle.get("concepts", []) + bundle.get("ui_elements", []) + bundle.get("mechanics", [])
+        ids = [entry.get("id") for entry in entries]
+        self.assertEqual(len(ids), len(set(ids)))
+        self.assertTrue(all(entry.get("source_title") and entry.get("evidence_type") and entry.get("version_scope") for entry in entries))
+        self.assertTrue(all(entry.get("source_url") or entry.get("evidence_type") == "player_confirmed_in_game_observation" for entry in entries))
+
 class LearningNotebookTests(unittest.TestCase):
     def test_answer_saved_as_unverified_local_note(self):
         with tempfile.TemporaryDirectory() as folder:
