@@ -40,7 +40,8 @@ TOWN_STATE_FILE = APP_DATA_DIR / "town_state.json"
 CONSTRUCTION_QUEUE_FILE = APP_DATA_DIR / "construction_queue.json"
 CURSOR_CALIBRATION_FILE = APP_DATA_DIR / "cursor_calibration.json"
 TOOLTIP_OBSERVATIONS_FILE = APP_DATA_DIR / "tooltip_observations.jsonl"
-KNOWLEDGE_MATCH_AUDIT_FILE = APP_DATA_DIR / "knowledge_match_audit.jsonl"\nOCR_STABILITY_FILE = APP_DATA_DIR / "ocr_stability_history.json"
+KNOWLEDGE_MATCH_AUDIT_FILE = APP_DATA_DIR / "knowledge_match_audit.jsonl"
+OCR_STABILITY_FILE = APP_DATA_DIR / "ocr_stability_history.json"
 KNOWLEDGE_BASE_FILE = Path(getattr(sys, "_MEIPASS", APP_DIR)) / "knowledge_base.json"
 APP_DATA_DIR.mkdir(parents=True, exist_ok=True)
 SCREENSHOT_DIR.mkdir(parents=True, exist_ok=True)
@@ -115,7 +116,8 @@ def analyze_resource_snapshot(snapshot):
         lines.append("No visible resource has both zero stored and recorded spending.")
 
     lines.append("These are screening signals, not automatic build/trade decisions. Missing cells remain unknown; stock thresholds and production trends need more observations.")
-    return "\n".join(lines)
+    return "
+".join(lines)
 
 
 RESOURCE_TREND_FILE = APP_DATA_DIR / "resource_trends.json"
@@ -124,7 +126,8 @@ DIAGNOSTIC_FILES = (
     "town_state.json", "resource_trends.json", "event_history.json",
     "construction_queue.json", "cursor_calibration.json",
     "learning_queue.json", "learning_answers.jsonl", "observations.jsonl",
-    "tooltip_observations.jsonl", "knowledge_match_audit.jsonl",\n    "ocr_stability_history.json",
+    "tooltip_observations.jsonl", "knowledge_match_audit.jsonl",
+    "ocr_stability_history.json",
 )
 
 
@@ -265,7 +268,8 @@ def analyze_resource_trends(snapshot, hud_text=""):
         lines.append("NEW RECORDED SPOILAGE: " + ("; ".join(spoilage[:8]) if spoilage else "none detected"))
         lines.append("COUNTER DECREASES / POSSIBLE RESETS: " + ("; ".join(counter_resets[:8]) if counter_resets else "none detected"))
         lines.append("These are counter changes between observations, not per-minute rates. Aggregate rows and individual goods are separate; do not add them together.")
-        return "\n".join(lines)
+        return "
+".join(lines)
     except Exception as exc:
         return f"RESOURCE TRENDS: unable to compare observations ({exc})"
 
@@ -332,7 +336,8 @@ def build_decision_brief(events, resource_snapshot, resource_trends):
     lines.append("This is a prioritized observation summary, not an instruction to change the town.")
     structured_review = build_town_review(events, resource_snapshot)
     lines.extend(["", format_town_review(structured_review)])
-    return "\n".join(lines)
+    return "
+".join(lines)
 
 
 def update_event_history(events):
@@ -387,7 +392,8 @@ def format_event_history(history):
             f'| seen in {item.get("scans_seen", 1)} scans'
         )
     lines.append("Historical signals may be resolved; check the live event panel before acting.")
-    return "\n".join(lines)
+    return "
+".join(lines)
 
 
 def load_shared_knowledge_base():
@@ -427,7 +433,8 @@ def format_knowledge_summary(knowledge):
     ]
     if verified == 0:
         lines.append("Development seed is loaded; verified game knowledge will be added as it is confirmed.")
-    return "\n".join(lines)
+    return "
+".join(lines)
 
 
 def update_learning_queue(result):
@@ -502,7 +509,8 @@ def format_learning_queue(queue):
     for item in pending[:20]:
         lines.append(f'{item.get("text", "")} | seen {item.get("scans_seen", 1)} scans | confidence {float(item.get("confidence", 0)):.0%}')
     lines.append("Candidates are not understood game concepts. Confirm meaning before adding shared knowledge.")
-    return "\n".join(lines)
+    return "
+".join(lines)
 
 
 def save_learning_answer(question, answer):
@@ -514,7 +522,8 @@ def save_learning_answer(question, answer):
     record = {"timestamp": datetime.now().astimezone().isoformat(timespec="seconds"), "question": question[:1000], "answer": answer[:4000], "status": "player_note_unverified"}
     LEARNING_ANSWERS_FILE.parent.mkdir(parents=True, exist_ok=True)
     with LEARNING_ANSWERS_FILE.open("a", encoding="utf-8") as target:
-        target.write(json.dumps(record, ensure_ascii=False) + "\n")
+        target.write(json.dumps(record, ensure_ascii=False) + "
+")
     return record
 
 def save_observation_record(hud_text, trade_text, recognized_text, resource_snapshot=None, events=None):
@@ -534,7 +543,8 @@ def save_observation_record(hud_text, trade_text, recognized_text, resource_snap
                 backup.unlink()
             OBSERVATION_LOG.replace(backup)
         with OBSERVATION_LOG.open("a", encoding="utf-8") as log_file:
-            log_file.write(json.dumps(record, ensure_ascii=False) + "\n")
+            log_file.write(json.dumps(record, ensure_ascii=False) + "
+")
     except Exception as exc:
         raise OSError(f"Could not save observation history: {exc}") from exc
 
@@ -612,7 +622,9 @@ class OCRWorker(QThread):
         self._frame_lock = threading.Lock()
         self._analyze_now = threading.Event()
         self._manual_tooltip_scan = threading.Event()
-        self.stability_tracker = OCRStabilityTracker(\n            window_size=5, stable_min_scans=3, history_path=OCR_STABILITY_FILE\n        )
+        self.stability_tracker = OCRStabilityTracker(
+            window_size=5, stable_min_scans=3, history_path=OCR_STABILITY_FILE
+        )
 
     def set_frame(self, frame):
         with self._frame_lock:
@@ -721,7 +733,8 @@ class OCRWorker(QThread):
                  f"SPENDING: {spent}", f"SELECTED GOOD: {selected} — {quantity}",
                  "OFFERS: " + (", ".join(entry for _, entry in sorted(offers)) or "—"),
                  "DEMANDS: " + (", ".join(entry for _, entry in sorted(demands)) or "—")]
-        return "\n".join(lines)
+        return "
+".join(lines)
 
     @staticmethod
     def extract_ostriv_resources(result):
@@ -839,7 +852,8 @@ class OCRWorker(QThread):
             row = values_by_row[index]
             cells = [f"{column}={row.get(column, '—')}" for column in headers]
             lines.append(f"{name}: " + "; ".join(cells))
-        return "\n".join(lines)
+        return "
+".join(lines)
 
     def run(self):
         try:
@@ -887,10 +901,16 @@ class OCRWorker(QThread):
                                 candidates = match_observed_tokens(nearby, knowledge)
                                 audited = append_knowledge_match_audit(KNOWLEDGE_MATCH_AUDIT_FILE, candidates)
                                 if audited:
-                                    display += f"\n\nAUDIT: saved {audited} unverified candidate match(es) locally."
-                                display += "\n\n" + format_knowledge_matches(candidates)
+                                    display += f"
+
+AUDIT: saved {audited} unverified candidate match(es) locally."
+                                display += "
+
+" + format_knowledge_matches(candidates)
                             except (OSError, ValueError, json.JSONDecodeError) as knowledge_error:
-                                display += f"\n\nKNOWLEDGE REFERENCES: unavailable ({knowledge_error})"
+                                display += f"
+
+KNOWLEDGE REFERENCES: unavailable ({knowledge_error})"
                             self.tooltip_observation_ready.emit(display)
                         else:
                             self.tooltip_observation_ready.emit("TOOLTIP AREA: no calibration saved. Hover over a target and press F9 first.")
@@ -919,12 +939,15 @@ class OCRWorker(QThread):
                     self.error_ready.emit(str(exc))
                 event_lines = ["GAME EVENTS: " + (str(len(events)) + " detected" if events else "no known event phrases detected")]
                 event_lines.extend(f'[{item["severity"]}] {item["category"]}: {item["text"]}' for item in events[:12])
-                self.events_ready.emit("\n".join(event_lines))
+                self.events_ready.emit("
+".join(event_lines))
                 try:
                     self.event_history_ready.emit(format_event_history(update_event_history(events)))
                 except OSError as exc:
                     self.error_ready.emit(str(exc))
-                self.resource_insights_ready.emit(resource_insights + "\n\n" + resource_trends)
+                self.resource_insights_ready.emit(resource_insights + "
+
+" + resource_trends)
                 self.decision_brief_ready.emit(build_decision_brief(events, parsed_snapshot, resource_trends))
                 lines = []
                 if result is not None and result.txts:
@@ -942,19 +965,25 @@ class OCRWorker(QThread):
 
                 try:
                     resource_snapshot = parse_resource_snapshot(resources_text)
-                    save_observation_record(hud_text, trade_text + "\n" + resources_text, lines[:100], resource_snapshot, events)
+                    save_observation_record(hud_text, trade_text + "
+" + resources_text, lines[:100], resource_snapshot, events)
                 except OSError as exc:
                     self.error_ready.emit(str(exc))
 
                 if lines:
                     header = (
                         f"Last scan: {time.strftime('%H:%M:%S')} — "
-                        f"{len(lines)} text items detected\n"
+                        f"{len(lines)} text items detected
+"
                         "Coordinates refer to the resized analysis image. "
-                        "Text is raw OCR, not yet interpreted as game data.\n"
-                        + stability_report + "\n\n"
+                        "Text is raw OCR, not yet interpreted as game data.
+"
+                        + stability_report + "
+
+"
                     )
-                    self.text_ready.emit(header + "\n".join(lines[:100]))
+                    self.text_ready.emit(header + "
+".join(lines[:100]))
                 else:
                     self.text_ready.emit(
                         f"Last scan: {time.strftime('%H:%M:%S')} — "
@@ -1293,7 +1322,9 @@ class GovernorWindow(QMainWindow):
             included = create_diagnostic_bundle(APP_DATA_DIR, path)
             QMessageBox.information(
                 self, "Diagnostics exported",
-                f"Created diagnostic bundle with {len(included)} data files.\n\n"
+                f"Created diagnostic bundle with {len(included)} data files.
+
+"
                 "It excludes screenshots and game saves. OCR logs and town snapshots "
                 "may contain in-game settlement information; review the ZIP before sharing."
             )
