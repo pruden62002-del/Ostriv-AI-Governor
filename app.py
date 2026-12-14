@@ -403,19 +403,26 @@ def update_learning_queue(result):
 
 
 def format_learning_queue(queue):
-    pending = [item for item in queue if item.get("status") == "unverified"]
+    """Show recurring candidates while filtering common HUD/menu noise."""
+    ignored = {"alpha 5", "town hall", "resources", "population", "treasury", "stats", "statistics", "settings"}
+    pending = []
+    for item in queue:
+        if item.get("status") != "unverified":
+            continue
+        value = " ".join(str(item.get("text", "")).lower().split())
+        if value in ignored or value.startswith("patch ") or value.startswith("ver."):
+            continue
+        if int(item.get("scans_seen", 0)) < 2:
+            continue
+        pending.append(item)
+    pending.sort(key=lambda item: (item.get("scans_seen", 0), item.get("confidence", 0)), reverse=True)
     if not pending:
-        return "LEARNING REVIEW: no unverified screen-text candidates yet."
-    lines = [f"LEARNING REVIEW: {len(pending)} unverified text candidates (showing 20)"]
+        return "LEARNING REVIEW: no recurring, potentially useful candidates yet."
+    lines = [f"LEARNING REVIEW: {len(pending)} recurring candidates (showing 20)"]
     for item in pending[:20]:
-        lines.append(
-            f'{item.get("text", "")} | seen {item.get("scans_seen", 1)} scans '
-            f'| confidence {float(item.get("confidence", 0)):.0%} '
-            f'| approx x={item.get("x", "—")}, y={item.get("y", "—")}'
-        )
-    lines.append("These are OCR candidates, not understood game concepts. Verify their meaning before adding knowledge.")
+        lines.append(f'{item.get("text", "")} | seen {item.get("scans_seen", 1)} scans | confidence {float(item.get("confidence", 0)):.0%}')
+    lines.append("Candidates are not understood game concepts. Confirm meaning before adding shared knowledge.")
     return "\n".join(lines)
-
 
 def save_observation_record(hud_text, trade_text, recognized_text, resource_snapshot=None, events=None):
     """Append one compact, timestamped observation for future trend analysis."""
