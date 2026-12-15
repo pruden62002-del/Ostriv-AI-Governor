@@ -264,8 +264,7 @@
       "source_url": "https://ostrivgame.com/alpha-5-patch-9-hotfix-6/",
       "source_date": "2024-12-13",
       "version_scope": "Documented in Alpha 5 patch 9 hotfix 6; verify current notification wording"
-    }
-  ],
+    },
     {
       "id": "warning-food-variety-001",
       "topic": "food_variety_warning",
@@ -276,7 +275,8 @@
       "source_url": null,
       "source_date": "2026-12-14",
       "version_scope": "Observed in the player's Alpha 5 patch 9 build; recheck wording after major game updates"
-    },
+    }
+  ],
   "unresolved_questions": [
     {
       "id": "verify-player-build-001",
