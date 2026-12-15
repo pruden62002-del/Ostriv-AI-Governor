@@ -516,8 +516,7 @@ def save_learning_answer(question, answer):
     record = {"timestamp": datetime.now().astimezone().isoformat(timespec="seconds"), "question": question[:1000], "answer": answer[:4000], "status": "player_note_unverified"}
     LEARNING_ANSWERS_FILE.parent.mkdir(parents=True, exist_ok=True)
     with LEARNING_ANSWERS_FILE.open("a", encoding="utf-8") as target:
-        target.write(json.dumps(record, ensure_ascii=False) + "
-")
+        target.write(json.dumps(record, ensure_ascii=False) + "\n")
     return record
 
 def save_observation_record(hud_text, trade_text, recognized_text, resource_snapshot=None, events=None):
@@ -537,8 +536,7 @@ def save_observation_record(hud_text, trade_text, recognized_text, resource_snap
                 backup.unlink()
             OBSERVATION_LOG.replace(backup)
         with OBSERVATION_LOG.open("a", encoding="utf-8") as log_file:
-            log_file.write(json.dumps(record, ensure_ascii=False) + "
-")
+            log_file.write(json.dumps(record, ensure_ascii=False) + "\n")
     except Exception as exc:
         raise OSError(f"Could not save observation history: {exc}") from exc
 
