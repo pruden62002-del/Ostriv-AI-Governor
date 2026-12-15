@@ -121,6 +121,15 @@ class EventRecognitionTests(unittest.TestCase):
         self.assertEqual(messenger["settlement"], "Balakliya")
         self.assertTrue(messenger["trade_inspection_required"])
 
+    def test_food_variety_warning_is_not_mislabeled_as_hunger(self):
+        events = app.recognize_game_events(OCRResult([
+            "Not enough food variety"
+        ]))
+        self.assertEqual(len(events), 1)
+        self.assertEqual(events[0]["severity"], "ATTENTION")
+        self.assertEqual(events[0]["category"], "FOOD VARIETY")
+        self.assertNotEqual(events[0]["category"], "HUNGER")
+
     def test_household_out_of_fuel_is_recognized_as_attention_event(self):
         events = app.recognize_game_events(OCRResult([
             "Family is out of fuel"
