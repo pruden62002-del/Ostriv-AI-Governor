@@ -923,15 +923,12 @@ class OCRWorker(QThread):
                     self.error_ready.emit(str(exc))
                 event_lines = ["GAME EVENTS: " + (str(len(events)) + " detected" if events else "no known event phrases detected")]
                 event_lines.extend(f'[{item["severity"]}] {item["category"]}: {item["text"]}' for item in events[:12])
-                self.events_ready.emit("
-".join(event_lines))
+                self.events_ready.emit("\n".join(event_lines))
                 try:
                     self.event_history_ready.emit(format_event_history(update_event_history(events)))
                 except OSError as exc:
                     self.error_ready.emit(str(exc))
-                self.resource_insights_ready.emit(resource_insights + "
-
-" + resource_trends)
+                self.resource_insights_ready.emit(resource_insights + "\n\n" + resource_trends)
                 self.decision_brief_ready.emit(build_decision_brief(events, parsed_snapshot, resource_trends))
                 lines = []
                 if result is not None and result.txts:
