@@ -266,6 +266,17 @@
       "version_scope": "Documented in Alpha 5 patch 9 hotfix 6; verify current notification wording"
     }
   ],
+    {
+      "id": "warning-food-variety-001",
+      "topic": "food_variety_warning",
+      "statement": "The visible warning text \"Not enough food variety\" is recognized by the Governor as a FOOD VARIETY attention signal. This wording alone does not establish that households are hungry or that total food stocks are insufficient; keep food variety distinct from hunger and stockout warnings.",
+      "evidence_type": "player_confirmed_in_game_observation",
+      "confidence": "high",
+      "source_title": "Player-provided Ostriv AI Governor screenshots showing the warning and repeated recognition",
+      "source_url": null,
+      "source_date": "2026-12-14",
+      "version_scope": "Observed in the player's Alpha 5 patch 9 build; recheck wording after major game updates"
+    },
   "unresolved_questions": [
     {
       "id": "verify-player-build-001",
