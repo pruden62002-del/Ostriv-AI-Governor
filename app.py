@@ -891,16 +891,10 @@ class OCRWorker(QThread):
                                 candidates = match_observed_tokens(nearby, knowledge)
                                 audited = append_knowledge_match_audit(KNOWLEDGE_MATCH_AUDIT_FILE, candidates)
                                 if audited:
-                                    display += f"
-
-AUDIT: saved {audited} unverified candidate match(es) locally."
-                                display += "
-
-" + format_knowledge_matches(candidates)
+                                    display += f"\nAUDIT: saved {audited} unverified candidate match(es) locally."
+                                display += "\n\n" + format_knowledge_matches(candidates)
                             except (OSError, ValueError, json.JSONDecodeError) as knowledge_error:
-                                display += f"
-
-KNOWLEDGE REFERENCES: unavailable ({knowledge_error})"
+                                display += f"\nKNOWLEDGE REFERENCES: unavailable ({knowledge_error})"
                             self.tooltip_observation_ready.emit(display)
                         else:
                             self.tooltip_observation_ready.emit("TOOLTIP AREA: no calibration saved. Hover over a target and press F9 first.")
@@ -955,25 +949,19 @@ KNOWLEDGE REFERENCES: unavailable ({knowledge_error})"
 
                 try:
                     resource_snapshot = parse_resource_snapshot(resources_text)
-                    save_observation_record(hud_text, trade_text + "
-" + resources_text, lines[:100], resource_snapshot, events)
+                    save_observation_record(hud_text, trade_text + "\n" + resources_text, lines[:100], resource_snapshot, events)
                 except OSError as exc:
                     self.error_ready.emit(str(exc))
 
                 if lines:
                     header = (
                         f"Last scan: {time.strftime('%H:%M:%S')} — "
-                        f"{len(lines)} text items detected
-"
+                        f"{len(lines)} text items detected\n"
                         "Coordinates refer to the resized analysis image. "
-                        "Text is raw OCR, not yet interpreted as game data.
-"
-                        + stability_report + "
-
-"
+                        "Text is raw OCR, not yet interpreted as game data.\n"
+                        + stability_report + "\n\n"
                     )
-                    self.text_ready.emit(header + "
-".join(lines[:100]))
+                    self.text_ready.emit(header + "\n".join(lines[:100]))
                 else:
                     self.text_ready.emit(
                         f"Last scan: {time.strftime('%H:%M:%S')} — "
@@ -1312,9 +1300,7 @@ class GovernorWindow(QMainWindow):
             included = create_diagnostic_bundle(APP_DATA_DIR, path)
             QMessageBox.information(
                 self, "Diagnostics exported",
-                f"Created diagnostic bundle with {len(included)} data files.
-
-"
+                f"Created diagnostic bundle with {len(included)} data files.\n\n"
                 "It excludes screenshots and game saves. OCR logs and town snapshots "
                 "may contain in-game settlement information; review the ZIP before sharing."
             )
