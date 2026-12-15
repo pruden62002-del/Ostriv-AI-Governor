@@ -121,6 +121,17 @@ class EventRecognitionTests(unittest.TestCase):
         self.assertEqual(messenger["settlement"], "Balakliya")
         self.assertTrue(messenger["trade_inspection_required"])
 
+    def test_household_out_of_fuel_is_recognized_as_attention_event(self):
+        events = app.recognize_game_events(OCRResult([
+            "Family is out of fuel"
+        ]))
+        self.assertEqual(len(events), 1)
+        self.assertEqual(events[0]["severity"], "ATTENTION")
+        self.assertEqual(events[0]["category"], "FUEL SHORTAGE")
+        self.assertEqual(events[0]["text"], "Family is out of fuel")
+        brief = app.build_decision_brief(events, [], "")
+        self.assertIn("affected household's fuel supply", brief)
+
     def test_duplicate_ocr_lines_do_not_duplicate_event(self):
         events = app.recognize_game_events(OCRResult([
             "Storage is full", "Storage is full"
