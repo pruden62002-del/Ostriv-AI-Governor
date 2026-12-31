@@ -30,6 +30,10 @@ OCR is an initial recognition layer, not a guarantee that every number or label 
 
 Extract the entire Windows build folder and run `OstrivAIGovernor.exe`. Keep the accompanying `_internal` folder beside the executable.
 
+## Local Windows build and verification
+
+With Python 3.11 installed, run `powershell -ExecutionPolicy Bypass -File .\local_build.ps1` from the repository folder. The script creates a local `.venv`, installs the app and PyInstaller dependencies, checks Python syntax, runs all unit tests, and builds the Windows app under `dist\OstrivAIGovernor\`. The first run downloads dependencies; later runs reuse the virtual environment. Use `-SkipInstall` to reuse installed packages, or `-TestsOnly` to skip packaging. GitHub Actions is manual-only so ordinary pushes do not wait for hosted Windows runners.
+
 ## Learning-first development direction
 
 During development, unfamiliar Ostriv interface text is collected for review. The shared, versioned `knowledge_base.json` now includes an initial set of source-documented facts from official Alpha 5 developer updates, including crop timing rules, winter crops, warehouse linking, farm storage, livestock water use, salary statistics, and selected interface behavior. Each entry records its source, date, confidence, and version scope. The bundle also records unresolved questions where exact values or the player's installed hotfix still need confirmation. The local OCR review queue is development evidence, not a finished self-training AI: OCR text alone cannot establish what a button, icon, or mechanic means. Features described by the developer as upcoming Alpha 6 are not treated as current Alpha 5 mechanics.
