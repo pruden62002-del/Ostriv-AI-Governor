@@ -463,7 +463,7 @@ def update_learning_queue(result):
             x = y = None
             if getattr(result, "boxes", None) is not None and index < len(result.boxes):
                 box = result.boxes[index]
-                x, y = normalized_box_center(box, image_size)
+                x, y = normalized_box_center(box)
             key = " ".join(text_value.lower().split())
             item = by_text.get(key)
             if item is None:
