@@ -51,13 +51,13 @@ The structured review engine is implemented in `decision_engine.py` and is cover
 
 ## Labeled OCR screenshot benchmark
 
-The HUD benchmark measures parsed date, population, and treasury values against labels written for screenshots. Copy `tests/fixtures/ocr_benchmark/manifest.example.json` beside the screenshots you want to evaluate, rename it `manifest.json`, and replace the example labels with values read from each screenshot. Keep screenshots and the manifest together in a local folder; do not add private town screenshots to Git. Run:
+The screenshot benchmark measures parsed date, population, treasury, selected resource cells, and trade-panel fields against labels written for screenshots. Copy `tests/fixtures/ocr_benchmark/manifest.example.json` beside the screenshots you want to evaluate, rename it `manifest.json`, and replace the example labels with values read from each screenshot. To label resource rows, add a `resources` object under `expected`, for example `"resources": {"Firewood": {"Stored": 12956, "Produced": 142000}}`. To label trade data, add a `trade` object, for example `"trade": {"type": "Import", "partner": "Merefa", "travel": "distance: 19 days"}`. Keep screenshots and the manifest together in a local folder; do not add private town screenshots to Git. Run:
 
 ```powershell
 python .\ocr_benchmark.py C:\path\to\your\benchmark\manifest.json
 ```
 
-The command reports each field match and overall field accuracy. Exit code 0 means every labeled field matched, 1 means at least one field missed, and 2 means the benchmark could not run. An empty manifest is intentionally not treated as a passing benchmark. Current coverage is HUD-only; trade and resource labels need their own representative screenshot sets before those parsers can be measured.
+The command reports each field match and overall field accuracy. Exit code 0 means every labeled field matched, 1 means at least one field missed, and 2 means the benchmark could not run. An empty manifest is intentionally not treated as a passing benchmark. HUD fields, resource cells, and normalized trade-panel summary fields are supported.
 
 ## Persistent town state
 
@@ -118,5 +118,6 @@ Manual calibrated-region scans now append direct label-overlap matches to `knowl
 
 ### OCR temporal consistency
 The OCR panel now compares normalized text labels across a rolling five-scan window. Labels repeated in at least three separate scans are marked as recurring; labels seen only in the current window are marked as new. Duplicate detections within one scan count once. This helps distinguish persistent interface text from one-frame OCR noise, but recurrence does not prove that a reading is correct or identify its game meaning. The tracker saves a bounded five-scan history to `ocr_stability_history.json` in the local app-data folder, so recurrence can continue across an app restart. Only observations from the last 15 minutes are restored; older or malformed history is ignored. This remains a text-consistency signal, not verification of OCR correctness or game meaning.
+
 
 

@@ -6,3 +6,6 @@ dist-*/
 __pycache__/
 tests/__pycache__/
 OstrivAIGovernor.spec
+tests/fixtures/ocr_benchmark/manifest.local.json
+tests/fixtures/ocr_benchmark/*.png
+

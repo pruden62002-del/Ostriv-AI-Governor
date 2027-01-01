@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from ocr_benchmark import compare_fields, load_manifest, summarize_cases
+from ocr_benchmark import compare_fields, flatten_expected, load_manifest, parse_trade_summary, summarize_cases
 
 
 class OCRBenchmarkTests(unittest.TestCase):
@@ -28,6 +28,56 @@ class OCRBenchmarkTests(unittest.TestCase):
         self.assertEqual(summary["field_count"], 3)
         self.assertEqual(summary["matched_fields"], 2)
         self.assertAlmostEqual(summary["accuracy"], 2 / 3)
+
+    def test_resource_labels_flatten_to_named_cells(self):
+        labels = flatten_expected({
+            "game_date": "October 1740",
+            "resources": {"Firewood": {"Stored": 12956, "Produced": 142000}},
+        })
+        self.assertEqual(labels["game_date"], "October 1740")
+        self.assertEqual(labels["resource:Firewood.Stored"], 12956)
+        self.assertEqual(labels["resource:Firewood.Produced"], 142000)
+
+    def test_trade_summary_is_flattened_into_labeled_fields(self):
+        parsed = parse_trade_summary(
+            "TRADE SCREEN: Import\nPARTNER: Merefa\nTRAVEL: distance: 19 days\n"
+            "VISIT: Visiting for 6 more days\nSPENDING: 0.00 of 160.00\n"
+            "SELECTED GOOD: Hemp — 0 of 2000\nOFFERS: Live chicken (18)\nDEMANDS: Lime (1778)"
+        )
+        self.assertEqual(parsed["type"], "Import")
+        self.assertEqual(parsed["partner"], "Merefa")
+        self.assertEqual(parsed["selected_good"], "Hemp")
+        self.assertEqual(parsed["quantity"], "0 of 2000")
+
+    def test_manifest_rejects_unknown_resource_columns(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "town.png").write_bytes(b"fixture")
+            manifest = root / "manifest.json"
+            manifest.write_text(json.dumps({
+                "schema_version": 1,
+                "cases": [{
+                    "id": "bad-column", "image": "town.png",
+                    "expected": {"resources": {"Firewood": {"Capacity": 20}}},
+                }],
+            }), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "unsupported resource columns"):
+                load_manifest(manifest)
+
+    def test_manifest_rejects_unknown_trade_fields(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "town.png").write_bytes(b"fixture")
+            manifest = root / "manifest.json"
+            manifest.write_text(json.dumps({
+                "schema_version": 1,
+                "cases": [{
+                    "id": "bad-trade-field", "image": "town.png",
+                    "expected": {"trade": {"settlement_count": 2}},
+                }],
+            }), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "unsupported trade fields"):
+                load_manifest(manifest)
 
     def test_manifest_requires_existing_image_and_supported_labels(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -60,5 +110,6 @@ class OCRBenchmarkTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
 
 

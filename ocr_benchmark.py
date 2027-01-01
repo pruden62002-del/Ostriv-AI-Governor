@@ -11,7 +11,9 @@ from pathlib import Path
 from typing import Any, Dict, Iterable, List
 
 
-SUPPORTED_FIELDS = {"game_date", "population", "treasury"}
+HUD_FIELDS = {"game_date", "population", "treasury"}
+RESOURCE_COLUMNS = {"Stored", "Produced", "Imported", "Bought", "Spent", "Exported", "Sold", "Perished"}
+TRADE_FIELDS = {"type", "partner", "travel", "visit", "spending", "selected_good", "quantity", "offers", "demands"}
 OCR_MAX_SIZE = (1600, 900)
 
 
@@ -35,6 +37,37 @@ def compare_fields(expected: Dict[str, Any], actual: Dict[str, Any]) -> Dict[str
             "match": actual_value is not None and _normalized(expected_value) == _normalized(actual_value),
         }
     return comparisons
+
+
+def flatten_expected(expected: Dict[str, Any]) -> Dict[str, Any]:
+    """Flatten optional HUD and resource labels into comparable field names."""
+    flattened = {key: value for key, value in expected.items() if key in HUD_FIELDS}
+    for resource, columns in (expected.get("resources") or {}).items():
+        for column, value in columns.items():
+            flattened[f"resource:{resource}.{column}"] = value
+    for field, value in (expected.get("trade") or {}).items():
+        flattened[f"trade:{field}"] = value
+    return flattened
+
+
+def parse_trade_summary(text: str) -> Dict[str, Any]:
+    """Convert the existing readable trade summary to benchmarkable fields."""
+    parsed = {}
+    for line in str(text or "").splitlines():
+        key, separator, value = line.partition(":")
+        if not separator:
+            continue
+        key = key.strip().upper()
+        value = value.strip()
+        if key == "TRADE SCREEN":
+            parsed["type"] = value
+        elif key in {"PARTNER", "TRAVEL", "VISIT", "SPENDING", "OFFERS", "DEMANDS"}:
+            parsed[key.casefold()] = value
+        elif key == "SELECTED GOOD":
+            parts = re.split(r"\s+[—–-]\s+", value, maxsplit=1)
+            if len(parts) == 2:
+                parsed["selected_good"], parsed["quantity"] = parts[0].strip(), parts[1].strip()
+    return parsed
 
 
 def summarize_cases(cases: Iterable[Dict[str, Any]]) -> Dict[str, Any]:
@@ -79,9 +112,26 @@ def load_manifest(path: Path) -> List[Dict[str, Any]]:
         expected = item.get("expected")
         if not isinstance(expected, dict) or not expected:
             raise ValueError(f"Case {case_id}: expected must contain labeled fields.")
-        unknown_fields = set(expected) - SUPPORTED_FIELDS
+        unknown_fields = set(expected) - HUD_FIELDS - {"resources", "trade"}
         if unknown_fields:
             raise ValueError(f"Case {case_id}: unsupported fields: {', '.join(sorted(unknown_fields))}")
+        resource_labels = expected.get("resources", {})
+        if not isinstance(resource_labels, dict):
+            raise ValueError(f"Case {case_id}: resources must map row names to labeled columns.")
+        for resource, columns in resource_labels.items():
+            if not isinstance(resource, str) or not resource.strip() or not isinstance(columns, dict) or not columns:
+                raise ValueError(f"Case {case_id}: each resource needs a name and labeled columns.")
+            unknown_columns = set(columns) - RESOURCE_COLUMNS
+            if unknown_columns:
+                raise ValueError(f"Case {case_id}: unsupported resource columns: {', '.join(sorted(unknown_columns))}")
+        trade_labels = expected.get("trade", {})
+        if not isinstance(trade_labels, dict):
+            raise ValueError(f"Case {case_id}: trade must map supported field names to labels.")
+        unknown_trade_fields = set(trade_labels) - TRADE_FIELDS
+        if unknown_trade_fields:
+            raise ValueError(f"Case {case_id}: unsupported trade fields: {', '.join(sorted(unknown_trade_fields))}")
+        if not flatten_expected(expected):
+            raise ValueError(f"Case {case_id}: expected must contain at least one supported label.")
         cases.append({"id": case_id, "image_path": image_path, "expected": expected})
     return cases
 
@@ -92,7 +142,7 @@ def run_benchmark(cases: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     from PIL import Image
     from rapidocr import RapidOCR
 
-    from app import OCRWorker
+    from app import OCRWorker, parse_resource_snapshot
     from town_state import parse_hud_fields
 
     engine = RapidOCR()
@@ -103,9 +153,17 @@ def run_benchmark(cases: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
             image.thumbnail(OCR_MAX_SIZE, Image.Resampling.LANCZOS)
             ocr_result = engine(np.asarray(image))
         parsed = parse_hud_fields(OCRWorker.extract_ostriv_hud(ocr_result))
+        resource_text = OCRWorker.extract_ostriv_resources(ocr_result)
+        resources = parse_resource_snapshot(resource_text)
+        actual = {key: value for key, value in parsed.items() if key in HUD_FIELDS}
+        for row in resources:
+            for column, value in row.get("values", {}).items():
+                actual[f"resource:{row.get('resource')}.{column}"] = value
+        for field, value in parse_trade_summary(OCRWorker.extract_ostriv_trade(ocr_result)).items():
+            actual[f"trade:{field}"] = value
         results.append({
             "id": case["id"],
-            "fields": compare_fields(case["expected"], parsed),
+            "fields": compare_fields(flatten_expected(case["expected"]), actual),
         })
     return results
 
@@ -134,11 +192,12 @@ def main(argv: List[str] | None = None) -> int:
             print(f"  {status:4} {field}: expected={result['expected']!r}, actual={result['actual']!r}")
     summary = summarize_cases(results)
     accuracy = "n/a" if summary["accuracy"] is None else f"{summary['accuracy']:.1%}"
-    print(f"\nHUD field accuracy: {summary['matched_fields']}/{summary['field_count']} ({accuracy}) across {summary['case_count']} screenshot(s)")
+    print(f"\nOCR field accuracy: {summary['matched_fields']}/{summary['field_count']} ({accuracy}) across {summary['case_count']} screenshot(s)")
     return 0 if summary["accuracy"] == 1.0 else 1
 
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
 
 
