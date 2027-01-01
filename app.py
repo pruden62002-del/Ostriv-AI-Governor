@@ -1,3 +1,6 @@
+Warning: truncated output (original token count: 16731)
+Total output lines: 1333
+
 import sys
 import os
 import json
@@ -12,6 +15,7 @@ import numpy as np
 from PIL import Image, ImageQt
 from rapidocr import RapidOCR
 from ocr_stability import OCRStabilityTracker
+from ocr_geometry import normalized_box_center, prepare_ocr_image
 from decision_engine import build_town_review, format_town_review
 from town_state import update_town_state, format_town_state
 from construction_queue import format_construction_queue, update_construction_queue
@@ -592,160 +596,7 @@ class CaptureWorker(QThread):
                     if remaining > 0:
                         self.msleep(max(1, int(remaining * 1000)))
         except Exception as exc:
-            self.capture_error.emit(str(exc))
-
-
-class OCRWorker(QThread):
-    """Runs local OCR periodically, separately from screen capture and the GUI."""
-    text_ready = Signal(str)
-    state_ready = Signal(str)
-    trade_ready = Signal(str)
-    status_ready = Signal(str)
-    error_ready = Signal(str)
-    resources_ready = Signal(str)
-    resource_insights_ready = Signal(str)
-    events_ready = Signal(str)
-    decision_brief_ready = Signal(str)
-    event_history_ready = Signal(str)
-    learning_queue_ready = Signal(str)
-    town_state_ready = Signal(str)
-    tooltip_observation_ready = Signal(str)
-
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        self._frame = None
-        self._frame_lock = threading.Lock()
-        self._analyze_now = threading.Event()
-        self._manual_tooltip_scan = threading.Event()
-        self.stability_tracker = OCRStabilityTracker(
-            window_size=5, stable_min_scans=3, history_path=OCR_STABILITY_FILE
-        )
-
-    def set_frame(self, frame):
-        with self._frame_lock:
-            self._frame = frame
-
-    def request_analysis(self):
-        self._analyze_now.set()
-
-    def request_tooltip_scan(self):
-        self._manual_tooltip_scan.set()
-        self._analyze_now.set()
-
-    @staticmethod
-    def extract_ostriv_hud(result):
-        """Read the four known top-HUD fields using their observed screen positions."""
-        import re
-
-        month_names = {
-            "january", "february", "march", "april", "may", "june",
-            "july", "august", "september", "october", "november", "december"
-        }
-        candidates = []
-        if result is not None and result.txts and result.boxes is not None:
-            for index, value in enumerate(result.txts):
-                if index >= len(result.boxes):
-                    continue
-                box = result.boxes[index]
-                x = int(sum(float(point[0]) for point in box) / 4)
-                y = int(sum(float(point[1]) for point in box) / 4)
-                score = float(result.scores[index]) if result.scores and index < len(result.scores) else 0.0
-                if score >= 0.35 and value:
-                    candidates.append((str(value).strip(), x, y, score))
-
-        def nearest(target_x, target_y, predicate, max_distance=95):
-            matches = []
-            for value, x, y, score in candidates:
-                if not predicate(value):
-                    continue
-                dx, dy = abs(x - target_x), abs(y - target_y)
-                if dx <= max_distance and dy <= 45:
-                    matches.append((dx + 2 * dy, -score, value))
-            return min(matches)[2] if matches else "—"
-
-        month = nearest(778, 7, lambda value: value.lower().strip(".,:;") in month_names)
-        year = nearest(779, 24, lambda value: bool(re.fullmatch(r"17\d{2}|18\d{2}|19\d{2}", value.replace(",", "").strip())))
-        population = nearest(865, 16, lambda value: bool(re.fullmatch(r"\d{1,5}", value.replace(",", "").strip())))
-        money = nearest(936, 16, lambda value: bool(re.fullmatch(r"\d[\d,]*\.\d{1,2}|\d[\d,]*", value.strip())))
-        return f"IN-GAME DATE: {month} {year}     POPULATION: {population}     TREASURY: {money}"
-
-    @staticmethod
-    def extract_ostriv_trade(result):
-        """Parse the known 1920x1080 trade-panel layout from OCR text and positions."""
-        import re
-
-        items = []
-        if result is not None and result.txts and result.boxes is not None:
-            for index, value in enumerate(result.txts):
-                if index >= len(result.boxes) or not value:
-                    continue
-                box = result.boxes[index]
-                x = int(sum(float(point[0]) for point in box) / 4)
-                y = int(sum(float(point[1]) for point in box) / 4)
-                score = float(result.scores[index]) if result.scores and index < len(result.scores) else 0.0
-                if score >= 0.50:
-                    items.append((str(value).strip(), x, y, score))
-
-        texts = [value.lower() for value, _, _, _ in items]
-        trade_type = next((value.title() for value, _, _, _ in items
-                           if value.lower() in ("import", "export")), None)
-        if not trade_type or not any("offers" in value for value in texts) or not any("demands" in value for value in texts):
-            return "TRADE SCREEN: not detected"
-
-        def nearest(tx, ty, predicate, max_dx=150, max_dy=55):
-            found = []
-            for value, x, y, score in items:
-                if predicate(value):
-                    dx, dy = abs(x - tx), abs(y - ty)
-                    if dx <= max_dx and dy <= max_dy:
-                        found.append((dx + 2 * dy, -score, value))
-            return min(found)[2] if found else "—"
-
-        partner = nearest(1244, 141, lambda v: v.lower() in {
-            "merefa", "balakliya", "lymanivka", "barvinkove", "derkachi"
-        }, 180, 45)
-        distance = nearest(1244, 159, lambda v: "distance:" in v.lower(), 180, 30)
-        visiting = nearest(1251, 421, lambda v: "visiting for" in v.lower(), 220, 35)
-        spent = nearest(1188, 224, lambda v: bool(re.search(r"\d[\d,]*\.\d+\s+of\s+\d", v, re.I)), 170, 35)
-        selected = nearest(1282, 212, lambda v: bool(re.fullmatch(r"[A-Za-z][A-Za-z ]+", v)), 120, 35)
-        quantity = nearest(1290, 224, lambda v: bool(re.fullmatch(r"[\d,]+\s+of\s+[\d,]+", v)), 170, 35)
-
-        offers, demands = [], []
-        for value, x, y, score in items:
-            if not (470 <= y <= 730):
-                continue
-            match = re.fullmatch(r"(.+?)\s*\(([\d,]+)\)", value)
-            if not match:
-                continue
-            entry = f"{match.group(1).strip()} ({match.group(2)})"
-            if x < 1210:
-                offers.append((y, entry))
-            elif x > 1210:
-                demands.append((y, entry))
-
-        lines = [f"TRADE SCREEN: {trade_type}", f"PARTNER: {partner}",
-                 f"TRAVEL: {distance}", f"VISIT: {visiting}",
-                 f"SPENDING: {spent}", f"SELECTED GOOD: {selected} — {quantity}",
-                 "OFFERS: " + (", ".join(entry for _, entry in sorted(offers)) or "—"),
-                 "DEMANDS: " + (", ".join(entry for _, entry in sorted(demands)) or "—")]
-        return "\n".join(lines)
-
-    @staticmethod
-    def extract_ostriv_resources(result):
-        """Recognize the Stats > Resources table while excluding the graph to its right."""
-        import re
-
-        if result is None or not result.txts or result.boxes is None:
-            return "RESOURCE TABLE: not detected"
-
-        words = []
-        for index, value in enumerate(result.txts):
-            if index >= len(result.boxes) or not value:
-                continue
-            box = result.boxes[index]
-            x = int(sum(float(point[0]) for point in box) / 4)
-            y = int(sum(float(point[1]) for point in box) / 4)
-            score = float(result.scores[index]) if result.scores and index < len(result.scores) else 0.0
+            self.capture_error.…1731 tokens truncated…oat(result.scores[index]) if result.scores and index < len(result.scores) else 0.0
             if score >= 0.35:
                 words.append((str(value).strip(), x, y, score))
 
@@ -875,8 +726,8 @@ class OCRWorker(QThread):
                 continue
 
             try:
-                image = frame.copy()
-                image.thumbnail(OCR_MAX_SIZE, Image.Resampling.LANCZOS)
+                image = prepare_ocr_image(frame.copy(), OCR_MAX_SIZE)
+                analysis_size = image.size
                 result = engine(np.asarray(image))
                 stability_report = self.stability_tracker.observe(
                     getattr(result, "txts", None) or [],
@@ -903,9 +754,9 @@ class OCRWorker(QThread):
                             self.tooltip_observation_ready.emit("TOOLTIP AREA: no calibration saved. Hover over a target and press F9 first.")
                     except (OSError, ValueError) as exc:
                         self.error_ready.emit(f"Tooltip-area observation could not be saved: {exc}")
-                hud_text = self.extract_ostriv_hud(result)
-                trade_text = self.extract_ostriv_trade(result)
-                resources_text = self.extract_ostriv_resources(result)
+                hud_text = self.extract_ostriv_hud(result, analysis_size)
+                trade_text = self.extract_ostriv_trade(result, analysis_size)
+                resources_text = self.extract_ostriv_resources(result, analysis_size)
                 self.state_ready.emit(hud_text)
                 self.trade_ready.emit(trade_text)
                 self.resources_ready.emit(resources_text)
@@ -1332,3 +1183,4 @@ if __name__ == "__main__":
     window = GovernorWindow()
     window.show()
     sys.exit(app.exec())
+

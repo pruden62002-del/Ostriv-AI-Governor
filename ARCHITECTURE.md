@@ -13,7 +13,7 @@ Ostriv AI Governor is a local Windows desktop application built with PySide6. It
 
 ## Current limitations
 
-- OCR and game panel parsing are prototypes. Several parsers rely on a known 1920x1080 layout and have not been measured across a representative screenshot set.
+- OCR and game panel parsing are prototypes. Coordinates are normalized to a 1600x900 reference, and smaller captures are upscaled with aspect preserved. Layouts beyond the current 16:9 reference still need representative screenshot validation.
 - Resource and trade recognition can be incomplete or wrong. Missing readings must remain unknown and must not drive consequential actions.
 - Icon recognition, general building status, and active versus paused construction queue recognition are not implemented as live observations.
 - The learning queue and notebook retain material for review. They do not autonomously verify mechanics or train an improving game model.
@@ -45,5 +45,6 @@ The current application is observation-only. It must not read or modify Ostriv p
 ## Build workflow
 
 Run `powershell -ExecutionPolicy Bypass -File .\local_build.ps1` from the repository root to install dependencies, compile Python files, run unit tests, and build the Windows application. Use `-SkipInstall` to reuse the existing virtual environment or `-TestsOnly` to skip packaging. The manual GitHub Actions workflow must use matching packaging flags so its artifact stays comparable to the locally verified build.
+
 
 

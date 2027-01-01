@@ -143,23 +143,24 @@ def run_benchmark(cases: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     from rapidocr import RapidOCR
 
     from app import OCRWorker, parse_resource_snapshot
+    from ocr_geometry import prepare_ocr_image
     from town_state import parse_hud_fields
 
     engine = RapidOCR()
     results = []
     for case in cases:
         with Image.open(case["image_path"]) as source:
-            image = source.convert("RGB")
-            image.thumbnail(OCR_MAX_SIZE, Image.Resampling.LANCZOS)
+            image = prepare_ocr_image(source.convert("RGB"), OCR_MAX_SIZE)
+            analysis_size = image.size
             ocr_result = engine(np.asarray(image))
-        parsed = parse_hud_fields(OCRWorker.extract_ostriv_hud(ocr_result))
-        resource_text = OCRWorker.extract_ostriv_resources(ocr_result)
+        parsed = parse_hud_fields(OCRWorker.extract_ostriv_hud(ocr_result, analysis_size))
+        resource_text = OCRWorker.extract_ostriv_resources(ocr_result, analysis_size)
         resources = parse_resource_snapshot(resource_text)
         actual = {key: value for key, value in parsed.items() if key in HUD_FIELDS}
         for row in resources:
             for column, value in row.get("values", {}).items():
                 actual[f"resource:{row.get('resource')}.{column}"] = value
-        for field, value in parse_trade_summary(OCRWorker.extract_ostriv_trade(ocr_result)).items():
+        for field, value in parse_trade_summary(OCRWorker.extract_ostriv_trade(ocr_result, analysis_size)).items():
             actual[f"trade:{field}"] = value
         results.append({
             "id": case["id"],
@@ -198,6 +199,7 @@ def main(argv: List[str] | None = None) -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
 
 
 

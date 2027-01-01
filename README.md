@@ -9,6 +9,7 @@ This version captures the primary monitor and performs **offline OCR (text recog
 - Live preview target: 15 FPS, downscaled to a maximum of 960×540.
 - Screen capture runs on a background thread.
 - OCR runs on a separate background thread using RapidOCR and ONNX Runtime.
+- The OCR image is scaled to fit a 1600×900 reference size; smaller captures are upscaled with aspect ratio preserved, and parser coordinates are normalized to that reference.
 - OCR models and runtime are bundled into the Windows build so recognition can work offline.
 - The Analyze current frame now button requests an immediate scan.
 - Full-resolution screenshots can still be saved.
@@ -16,7 +17,7 @@ This version captures the primary monitor and performs **offline OCR (text recog
 - Observation history is stored as local JSON Lines (`observations.jsonl`) and automatically rolls over to one backup file after reaching 10 MB. It records the recognized HUD, trade-panel summary, and OCR text for later trend analysis.
 - Recognized event signals are also saved in `event_history.json`, with first/last-seen timestamps and the number of OCR scans that detected each signal. The dashboard shows the 15 most recently seen event records; historical detections may already be resolved, so check the live event panel before acting.
 - Pause/Resume observation and F8 pause are available.
-- The first game-specific HUD parser displays the in-game month/year, population, and treasury. It uses approximate screen coordinates observed at 1920×1080 and should be validated against additional saves and screen layouts.
+- The first game-specific HUD parser displays the in-game month/year, population, and treasury. Its positions were calibrated from 1920×1080 screenshots and are normalized across capture sizes; other game layouts and aspect ratios still need validation.
 - An initial trade-screen parser recognizes the observed import/export layout, trading partner, travel/visit timing, spending and quantity limits, and goods listed under Offers and Demands. It is calibrated to the user's observed 1920×1080 layout and must be validated in-game.
 - The confirmed “Storage is full” icon is a building-level condition that can appear at warehouses, trading posts, and trading docks. It is not yet automatically detected or acted upon.
 - Food, wood, other resources, and most building statuses are not yet classified.
@@ -118,6 +119,7 @@ Manual calibrated-region scans now append direct label-overlap matches to `knowl
 
 ### OCR temporal consistency
 The OCR panel now compares normalized text labels across a rolling five-scan window. Labels repeated in at least three separate scans are marked as recurring; labels seen only in the current window are marked as new. Duplicate detections within one scan count once. This helps distinguish persistent interface text from one-frame OCR noise, but recurrence does not prove that a reading is correct or identify its game meaning. The tracker saves a bounded five-scan history to `ocr_stability_history.json` in the local app-data folder, so recurrence can continue across an app restart. Only observations from the last 15 minutes are restored; older or malformed history is ignored. This remains a text-consistency signal, not verification of OCR correctness or game meaning.
+
 
 
 
