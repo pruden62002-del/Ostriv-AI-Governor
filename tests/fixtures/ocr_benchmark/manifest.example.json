@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "cases": [
+    {
+      "id": "town-1920x1080",
+      "image": "town-1920x1080.png",
+      "expected": {
+        "game_date": "August 1741",
+        "population": 322,
+        "treasury": 18302.94
+      }
+    }
+  ]
+}
+

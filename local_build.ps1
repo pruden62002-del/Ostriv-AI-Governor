@@ -40,6 +40,7 @@ $SourceFiles = @(
     'cursor_calibration.py',
     'decision_engine.py',
     'knowledge_matcher.py',
+    'ocr_benchmark.py',
     'ocr_quality.py',
     'ocr_stability.py',
     'tooltip_observations.py',
@@ -71,3 +72,4 @@ if (-not $TestsOnly) {
 }
 
 Write-Host 'Local verification completed successfully.'
+
