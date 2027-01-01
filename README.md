@@ -119,3 +119,4 @@ Manual calibrated-region scans now append direct label-overlap matches to `knowl
 ### OCR temporal consistency
 The OCR panel now compares normalized text labels across a rolling five-scan window. Labels repeated in at least three separate scans are marked as recurring; labels seen only in the current window are marked as new. Duplicate detections within one scan count once. This helps distinguish persistent interface text from one-frame OCR noise, but recurrence does not prove that a reading is correct or identify its game meaning. The tracker saves a bounded five-scan history to `ocr_stability_history.json` in the local app-data folder, so recurrence can continue across an app restart. Only observations from the last 15 minutes are restored; older or malformed history is ignored. This remains a text-consistency signal, not verification of OCR correctness or game meaning.
 
+

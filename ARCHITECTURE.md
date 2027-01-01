@@ -35,7 +35,7 @@ The current application is observation-only. It must not read or modify Ostriv p
 
 ## Development phases
 
-1. **Reliable observation:** Collect representative, labeled screenshots; add parser regression tests; measure field-level accuracy; handle resolution and layout variation.
+1. **Reliable observation:** Use the offline HUD screenshot benchmark in `ocr_benchmark.py` with representative, labeled screenshots; expand labeled coverage to trade and resource panels; measure field-level accuracy; handle resolution and layout variation.
 2. **Structured town model:** Improve recognition of resources, alerts, workforce, buildings, and construction; store provenance, confidence, and freshness; add persistence migrations.
 3. **Explainable planning:** Extend deterministic offline planning using validated observations and version-scoped knowledge. Test decisions by replaying known observations and expected outcomes.
 4. **Safe control:** Add an isolated, disabled-by-default input layer with previews, short action batches, verification, and emergency stop. Begin with supervised tests on non-critical saves.
@@ -45,4 +45,5 @@ The current application is observation-only. It must not read or modify Ostriv p
 ## Build workflow
 
 Run `powershell -ExecutionPolicy Bypass -File .\local_build.ps1` from the repository root to install dependencies, compile Python files, run unit tests, and build the Windows application. Use `-SkipInstall` to reuse the existing virtual environment or `-TestsOnly` to skip packaging. The manual GitHub Actions workflow must use matching packaging flags so its artifact stays comparable to the locally verified build.
+
 
